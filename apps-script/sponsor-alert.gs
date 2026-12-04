@@ -30,9 +30,10 @@
  */
 
 // Who gets the alerts: the shared league inbox (reaches the commissioner and
-// Tom). To add someone later, add another address inside the brackets, in
-// quotes, separated by commas.
-var ALERT_EMAILS = ['jssagames@gmail.com'];
+// Tom), plus the treasurer so payment can be confirmed directly. To add
+// someone later, add another address inside the brackets, in quotes,
+// separated by commas.
+var ALERT_EMAILS = ['jssagames@gmail.com', 'davidnereau1315@gmail.com'];
 
 // The tab the patron form writes to. The new name is tried first, then the
 // old one, so this works both before and after the tab is renamed.
