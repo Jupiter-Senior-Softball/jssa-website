@@ -1,0 +1,76 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ ent.team }} · {{ ent.division }} Division{% endblock %}
+{% block sub %}<p class="sub">{{ game.dow }}{% if game.dow %}, {% endif %}{{ game.date }}{% if game.time %} · {{ game.time }}{% endif %} — {{ "vs." if game.is_home else "at" }} <strong>{{ game.opponent }}</strong></p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .page-main{max-width:980px}
+  .msg{border-radius:12px;padding:14px 18px;margin-bottom:16px;font-weight:600}
+  .msg.bad{background:var(--red-tint);border:1px solid #f0c9cb;color:#b3151b}
+  .msg.warn{background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12}
+  .msg.good{background:#e8f6ee;border:1px solid #bfe3cd;color:#1a7f4b}
+  .msg ul{margin:6px 0 0 1.2em;font-weight:500}
+  .howto{color:var(--muted);margin-bottom:16px}
+  .tot{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 22px;background:var(--navy);color:#fff;
+    border-radius:12px;padding:12px 18px;margin-bottom:16px;font-family:var(--display);font-weight:700}
+  .tot b{font-size:1.25rem;margin-left:4px}
+  ol.srows{list-style:none;margin:0;padding:0}
+  .srow{border:1px solid var(--line);border-left:8px solid var(--blue);border-radius:12px;background:#fff;padding:12px 14px;margin-bottom:10px}
+  .who{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .num{width:2.4rem;height:2.4rem;border-radius:50%;background:var(--navy);color:#fff;display:inline-flex;align-items:center;
+    justify-content:center;font-family:var(--display);font-weight:800;flex:none}
+  .nm{font-family:var(--display);font-weight:700;color:var(--navy);font-size:1.15rem}
+  .nm em{font-style:normal;font-weight:600;color:var(--muted);font-size:.9rem;margin-left:6px}
+  .subtag{background:var(--red);color:#fff;border-radius:6px;padding:2px 7px;font-size:.72rem;letter-spacing:.08em;vertical-align:middle}
+  .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+  .grid label{display:block;text-align:center;font-family:var(--display);font-weight:700;font-size:.85rem;color:var(--muted)}
+  .grid input{display:block;width:100%;margin-top:4px;min-height:54px;text-align:center;font:inherit;font-size:1.3rem;font-weight:700;
+    color:var(--ink);border:2px solid var(--line);border-radius:10px;background:#fff;padding:0}
+  .grid input:focus{outline:3px solid var(--blue);outline-offset:1px}
+  .savebar{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+  .savebar .btn{min-height:56px;font-size:1.1rem}
+  @media(max-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+
+{% if saved_ok %}<div class="msg good" role="status">✓ Stats saved. Thank you!</div>{% endif %}
+{% if problems %}<div class="msg bad" role="alert">Please fix this before saving:<ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+{% if warnings %}<div class="msg warn" role="status">Heads up (your stats were still saved):<ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+
+<p class="howto">Copy each player's totals from your score sheet &mdash; the columns are in the same order. Leave a box at <strong>0</strong> if it doesn't apply.</p>
+<details class="howto" style="margin-bottom:16px"><summary style="cursor:pointer;font-weight:700;color:var(--navy);min-height:44px;display:flex;align-items:center">What do these mean?</summary>
+<strong>AB</strong> at-bats (walks don't count) · <strong>R</strong> runs scored · <strong>H</strong> hits of every kind · <strong>2B / 3B / HR</strong> doubles, triples, home runs (they're <em>also</em> counted in H) · <strong>RBI</strong> runs batted in · <strong>BB</strong> walks.</details>
+
+<div class="tot" aria-live="polite"><span>Runs <b id="tr">0</b></span><span>Hits <b id="th">0</b></span><span>Home runs <b id="thr">0</b></span><span>RBI <b id="trbi">0</b></span></div>
+
+<form method="post" action="{{ url_for('manager.stats_page', token=game.token) }}" id="statform">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <ol class="srows">
+  {% for r in rows %}
+    <li class="srow">
+      <div class="who"><span class="num" aria-hidden="true">{{ loop.index }}</span>
+        <span class="nm">{{ r.name }}{% if r.sub %} <span class="subtag">SUB</span>{% endif %}{% if r.pos %}<em>{{ r.pos }}</em>{% endif %}</span></div>
+      <input type="hidden" name="name" value="{{ r.name }}">
+      <div class="grid">
+        {% for key, label in fields %}
+        <label>{{ label }}<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" name="{{ key }}" data-k="{{ key }}" value="{{ r[key] }}" aria-label="{{ r.name }} {{ label }}" onfocus="this.select()"></label>
+        {% endfor %}
+      </div>
+    </li>
+  {% endfor %}
+  </ol>
+  <div class="savebar">
+    <button class="btn btn-navy" type="submit">Save game stats</button>
+    <a class="btn btn-ghost" href="{{ url_for('manager.team_home') }}">Done</a>
+  </div>
+</form>
+<script>
+(function(){
+  var f=document.getElementById('statform');
+  function sum(k){var t=0;f.querySelectorAll('input[data-k='+k+']').forEach(function(i){t+=parseInt(i.value,10)||0});return t}
+  function upd(){document.getElementById('tr').textContent=sum('r');document.getElementById('th').textContent=sum('h');
+    document.getElementById('thr').textContent=sum('hr');document.getElementById('trbi').textContent=sum('rbi')}
+  f.addEventListener('input',upd);upd();
+})();
+</script>
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('manager.team_home') }}">← Back to my games</a>{% endblock %}

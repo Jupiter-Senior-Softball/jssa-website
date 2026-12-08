@@ -1,0 +1,30 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ ent.team }} · {{ ent.division }} Division{% endblock %}
+{% block sub %}<p class="sub">Season totals so far, built from the game stats you've entered. Unofficial — based on the score sheets.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .page-main{max-width:980px}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.st{border-collapse:collapse;width:100%;min-width:640px;font-size:1.05rem}
+  .st th,.st td{padding:11px 8px;text-align:center;border-bottom:1px solid var(--line)}
+  .st th{font-family:var(--display);font-size:.85rem;color:var(--muted);background:#f6f8fc;position:sticky;top:0}
+  .st td.n,.st th.n{text-align:left;font-weight:700;color:var(--navy);white-space:nowrap}
+  .st td.avg{font-weight:800;color:var(--navy)}
+  .st tr.tot td{font-weight:800;background:#eef2fc;border-top:2px solid var(--navy)}
+  .none{color:var(--muted);font-size:1.1rem}
+</style>
+{% if rows %}
+<div class="scroll"><table class="st">
+  <thead><tr><th class="n">Player</th><th>G</th><th>AVG</th>{% for key, label in fields %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for p in rows %}<tr><td class="n">{{ p.name }}</td><td>{{ p.g }}</td><td class="avg">{{ p.avg }}</td>{% for key, label in fields %}<td>{{ p[key] }}</td>{% endfor %}</tr>{% endfor %}
+  <tr class="tot"><td class="n">Team</td><td>{{ total.g }}</td><td class="avg">{{ total.avg }}</td>{% for key, label in fields %}<td>{{ total[key] }}</td>{% endfor %}</tr>
+  </tbody>
+</table></div>
+<p class="none" style="margin-top:14px">G = games played · AVG = hits ÷ at-bats.</p>
+{% else %}
+<p class="none">No game stats have been entered yet. After your next game, tap <strong>Enter game stats</strong> on your games page.</p>
+{% endif %}
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('manager.team_home') }}">← Back to my games</a>{% endblock %}

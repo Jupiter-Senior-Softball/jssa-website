@@ -20,10 +20,21 @@ that team. Capitals, spaces and dashes don't matter ("De Luca" = "deluca").
 - Roster with Playing/Out, 11 field positions + Extra Hitter, batting order, subs
   from the other teams in the division.
 - A **Print score sheet** button once a lineup is saved.
+- After the game, **Enter game stats**: one box per stat per player (AB, R, H,
+  2B, 3B, HR, RBI, BB), in the same order as the printed sheet. Blank = 0. Bad
+  numbers (more hits than at-bats, etc.) are refused with a plain message. If
+  the runs don't add up to the final score on the website, they get a gentle
+  heads-up but the stats still save.
+- **Earlier games** (with a saved lineup) stay on the page so stats can be
+  entered after the game, even once the score is posted.
+- **See my team's stats**: season totals and batting averages so far.
 
 ## Where lineups are stored
-A **Lineups** tab on the private control sheet is created automatically the
-first time a lineup is saved. One row per player per game. Nothing to type there.
+Two tabs on the private control sheet are created automatically:
+- **Lineups** — one row per player per game, saved from the lineup page.
+- **Game Stats** — one row per player per game, saved from the stats form.
+  Season and team totals are just these rows added up, so game-by-game and
+  season totals both come from the same data. Nothing to type there.
 
 ## Known limits of this first draft
 - A saved lineup is tied to the game's date, time and teams as scheduled. If a
@@ -33,7 +44,8 @@ first time a lineup is saved. One row per player per game. Nothing to type there
   numbers, or admin pages). Eight wrong tries in a row from one device pauses
   sign-in for about 15 minutes.
 - Positions are defined in `lineups.py` (`POSITIONS`) if the list should change.
-- Post-game stats entry and league leaders are the next steps (not built yet).
+- Division league leaders and the player opt-out are the next step (not built yet).
+- Stats are tied to the game the same way lineups are, so a moved game needs its stats re-entered.
 
 ## Undo
 Everything is new files plus one line in `app.py` and a tiny addition in

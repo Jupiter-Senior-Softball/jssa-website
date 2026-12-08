@@ -6,6 +6,7 @@
   html{font-size:112.5%}
   .saved{background:#e8f6ee;border:1px solid #bfe3cd;color:#1a7f4b;border-radius:12px;padding:14px 18px;margin-bottom:20px;font-weight:600}
   .game{border:1px solid var(--line);border-left:10px solid var(--blue);border-radius:14px;padding:20px 22px;margin-bottom:16px;background:#fff}
+  .game.done{border-left-color:#8a94ab}
   .game .when{font-family:var(--display);font-weight:800;font-size:1.3rem;color:var(--navy)}
   .game .vs{font-size:1.1rem;margin:4px 0 10px}
   .game .where{color:var(--muted);font-size:1rem}
@@ -29,12 +30,33 @@
     {% else %}<span class="status todo">Lineup not set yet</span>{% endif %}
     <div class="btns">
       <a class="btn btn-navy" href="{{ url_for('manager.lineup_page', token=g.token) }}">{{ "Change lineup" if g.saved_in else "Set lineup" }}</a>
-      {% if g.saved_in %}<a class="btn btn-ghost" href="{{ url_for('manager.print_sheet', token=g.token) }}" target="_blank" rel="noopener">🖨 Print score sheet</a>{% endif %}
+      {% if g.saved_in %}<a class="btn btn-ghost" href="{{ url_for('manager.print_sheet', token=g.token) }}" target="_blank" rel="noopener">🖨 Print score sheet</a>
+      <a class="btn btn-ghost" href="{{ url_for('manager.stats_page', token=g.token) }}">{{ "Edit game stats" if g.stats_in else "Enter game stats" }}</a>{% endif %}
     </div>
   </div>
 {% else %}
   <p class="none">No upcoming games are on the schedule for your team right now.</p>
 {% endfor %}
+
+{% if earlier %}
+<h2>Earlier games</h2>
+<p class="none" style="margin-bottom:14px">After a game, enter the numbers from your score sheet here.</p>
+{% for g in earlier %}
+  <div class="game done">
+    <div class="when">{{ g.dow }}{% if g.dow %}, {% endif %}{{ g.date }}{% if g.time %} · {{ g.time }}{% endif %}</div>
+    <div class="vs">{{ "vs." if g.is_home else "at" }} <strong>{{ g.opponent }}</strong>
+      {% if g.score_home != "" and g.score_away != "" %}· Final {{ g.score_home if g.is_home else g.score_away }}–{{ g.score_away if g.is_home else g.score_home }}{% endif %}</div>
+    {% if g.stats_in %}<span class="status ok">✓ Stats saved · {{ g.stats_in }} players</span>
+    {% else %}<span class="status todo">Stats not entered yet</span>{% endif %}
+    <div class="btns">
+      <a class="btn btn-navy" href="{{ url_for('manager.stats_page', token=g.token) }}">{{ "Edit game stats" if g.stats_in else "Enter game stats" }}</a>
+      <a class="btn btn-ghost" href="{{ url_for('manager.print_sheet', token=g.token) }}" target="_blank" rel="noopener">🖨 Print score sheet</a>
+    </div>
+  </div>
+{% endfor %}
+{% endif %}
+
+<p style="margin-top:24px"><a class="btn btn-ghost" href="{{ url_for('manager.team_stats') }}">📊 See my team's stats</a></p>
 <form class="signout" method="post" action="{{ url_for('manager.logout') }}"><button type="submit">Sign out</button></form>
 {% endblock %}
 {% block footer_btns %}<a class="btn btn-navy" href="/">← Home</a>{% endblock %}
