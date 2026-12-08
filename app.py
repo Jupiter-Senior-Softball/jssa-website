@@ -49,7 +49,9 @@ app.secret_key = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
 # Team-manager portal (/manager): lineups and printable score sheets.
 import lineups  # noqa: E402
 import manager_portal  # noqa: E402
+import player_portal  # noqa: E402
 app.register_blueprint(manager_portal.bp)
+app.register_blueprint(player_portal.bp)
 
 
 @app.after_request
@@ -60,7 +62,8 @@ def _revalidate_html(resp):
     CSS and other assets keep their own caching."""
     try:
         if (request.method == "GET" and resp.status_code == 200
-                and resp.headers.get("Content-Type", "").startswith("text/html")):
+                and resp.headers.get("Content-Type", "").startswith("text/html")
+                and "Cache-Control" not in resp.headers):   # a page that sets its own (private pages: no-store) keeps it
             resp.headers["Cache-Control"] = "no-cache"
             resp.add_etag()
             resp.make_conditional(request)

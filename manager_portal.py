@@ -1,17 +1,19 @@
 """
 Manager portal — pages
 ----------------------
-    /manager                    sign in (email + manager code)
+    /manager                    sign in (team + last name + email)
     /manager/team               the manager's own team: upcoming games
     /manager/game/<id>          set the lineup for one game
     /manager/game/<id>/print    printable lineup + score sheet
     /manager/game/<id>/stats    enter the game's numbers after it's played
-    /manager/stats              the team's season totals so far, and who is
-                                shown on the public League Leaders page
+    /manager/stats              the team's season totals so far, who is shown on
+                                the public League Leaders page, and each player's
+                                private link to their own stats
 
-A manager signs in with their last name and their team. That has to match the
-player marked as manager (an X in the Manager column) on the Players tab, so
-there is nothing separate to maintain. A manager only ever sees that ONE team.
+A manager signs in with their team, last name and email address. The name has to
+match the player marked as manager (an X in the Manager column) on the Players
+tab, and the email has to match the one on file for that player in the JSSA
+Players tab, so there is nothing separate to maintain. A manager only ever sees that ONE team.
 The sign-in is checked again on every page, so taking the X off someone locks
 them out within about a minute.
 """
@@ -63,7 +65,8 @@ def current_manager():
     s = session.get("mgr")
     if not s:
         return None
-    return lineups.find_manager(s.get("last", ""), s.get("div", ""), s.get("team", ""))
+    return lineups.find_manager(s.get("last", ""), s.get("div", ""),
+                                s.get("team", ""), s.get("email", ""))
 
 
 def manager_required(view):
@@ -102,28 +105,31 @@ def login():
         return redirect(url_for("manager.team_home"))
     error = None
     last = ""
+    email = ""
     chosen = ""
     teams = lineups.manager_teams() if lineups.configured() else []
     if request.method == "POST":
         last = request.form.get("last_name", "")
+        email = request.form.get("email", "")
         chosen = request.form.get("team", "")
         div, _, team = chosen.partition("|")
         if _locked():
             error = "Too many tries. Please wait about 15 minutes and try again."
         else:
-            ent = lineups.find_manager(last, div, team) if team else None
+            ent = lineups.find_manager(last, div, team, email) if team else None
             if ent is None:
                 _note_miss()
-                error = ("We couldn't match that last name to the manager of that "
-                         "team. Please check the spelling and the team, or ask the "
-                         "league for help.")
+                error = ("We couldn't match those details to the manager of that "
+                         "team. Please check your team, last name and email "
+                         "address, or ask the league for help.")
             else:
                 session["mgr"] = {"last": lineups._norm_name(last),
+                                  "email": email.strip().lower(),
                                   "div": ent["division"], "team": ent["team"]}
                 session.permanent = True      # stay signed in on their phone
                 return redirect(url_for("manager.team_home"))
     return render_template("manager/login.html", page_title="Manager Sign-In",
-                           error=error, last=last, chosen=chosen, teams=teams,
+                           error=error, last=last, email=email, chosen=chosen, teams=teams,
                            configured=lineups.configured())
 
 
@@ -266,10 +272,14 @@ def team_stats(ent):
     rows, total = lineups.team_totals(ent["team"])
     hidden = lineups.hidden_names(ent["team"])
     roster = [p["name"] for p in lineups.team_roster(ent["division"], ent["team"])]
+    links = lineups.team_links(ent["team"])
+    base = (request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
+            + "://" + request.host)
     return render_template("manager/team_stats.html", page_title="Team Stats",
                            ent=ent, rows=rows, total=total,
                            fields=lineups.STAT_FIELDS, roster=roster,
-                           hidden=hidden, saved=request.args.get("privacy"))
+                           hidden=hidden, saved=request.args.get("privacy"),
+                           links=links, base=base, link_msg=request.args.get("links"))
 
 
 @bp.route("/stats/privacy", methods=["POST"])
@@ -288,3 +298,32 @@ def team_privacy(ent):
     except Exception:
         return redirect(url_for("manager.team_stats", privacy="failed"))
     return redirect(url_for("manager.team_stats", privacy="ok"))
+
+
+@bp.route("/stats/links/create", methods=["POST"])
+@manager_required
+def links_create(ent):
+    """Give every player on the roster who doesn't have one a private link."""
+    if not _csrf_ok():
+        abort(400)
+    roster = [p["name"] for p in lineups.team_roster(ent["division"], ent["team"])]
+    try:
+        made = lineups.create_links(ent["division"], ent["team"], roster)
+    except Exception:
+        return redirect(url_for("manager.team_stats", links="failed") + "#links")
+    return redirect(url_for("manager.team_stats", links="made%d" % made) + "#links")
+
+
+@bp.route("/stats/links/reset", methods=["POST"])
+@manager_required
+def links_reset(ent):
+    """Replace ONE player's link with a new one; the old link stops working."""
+    if not _csrf_ok():
+        abort(400)
+    roster = [p["name"] for p in lineups.team_roster(ent["division"], ent["team"])]
+    try:
+        ok = lineups.reset_link(ent["division"], ent["team"],
+                                request.form.get("player", ""), roster)
+    except Exception:
+        ok = False
+    return redirect(url_for("manager.team_stats", links="reset" if ok else "failed") + "#links")

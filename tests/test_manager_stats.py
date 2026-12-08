@@ -27,6 +27,7 @@ SEASON = {"rosters": {"RED": [
                G(TOMORROW, "Cubs", "Cubs2", div="BLUE")]}
 sheets.league_season = lambda: SEASON
 lineups.configured = lambda: True
+sheets.player_directory = lambda: {"players": [{"name": "Al Aces", "email": "al@example.com"}, {"name": "Ed Elm", "email": "ed@example.com"}]}
 
 lstore, sstore = [], []
 lineups._read_lineup_rows = lambda: [lineups.LINEUP_HEADERS] + lstore
@@ -39,7 +40,7 @@ lineups._write_lineup_rows, lineups._write_stat_rows = wl, ws
 c = appmod.app.test_client()
 mp._misses.clear()
 assert c.get("/manager/stats").status_code == 302                      # signed-in only
-assert c.post("/manager", data={"last_name": "Aces", "team": "RED|Aces"}).status_code == 302
+assert c.post("/manager", data={"last_name": "Aces", "team": "RED|Aces", "email": "al@example.com"}).status_code == 302
 toks = {g["date"] + g["opponent"]: g["token"] for g in lineups.team_games("RED", "Aces")}
 tom = lineups.team_games("RED", "Aces")[0]["token"]
 earlier = lineups.team_games("RED", "Aces", earlier=True)

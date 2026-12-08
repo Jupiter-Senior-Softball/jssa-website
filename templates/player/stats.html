@@ -1,0 +1,42 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ owner.team }} · {{ owner.division }} Division{% endblock %}
+{% block sub %}<p class="sub">Your own season stats. This page is private to you &mdash; please don't share the link.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .page-main{max-width:980px}
+  .big{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 26px}
+  .big div{flex:1 1 120px;background:var(--blue-tint);border-radius:14px;padding:16px 14px;text-align:center}
+  .big b{display:block;font-family:var(--display);font-weight:800;font-size:2rem;color:var(--navy);line-height:1.1}
+  .big span{font-family:var(--display);font-weight:700;font-size:.85rem;letter-spacing:.06em;color:var(--muted)}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.st{border-collapse:collapse;width:100%;min-width:620px;font-size:1.05rem}
+  .st th,.st td{padding:11px 8px;text-align:center;border-bottom:1px solid var(--line)}
+  .st th{font-family:var(--display);font-size:.85rem;color:var(--muted);background:#f6f8fc}
+  .st td.n,.st th.n{text-align:left;white-space:nowrap;font-weight:700;color:var(--navy)}
+  .st tr.tot td{font-weight:800;background:#eef2fc;border-top:2px solid var(--navy)}
+  .none{color:var(--muted);font-size:1.1rem}
+  .fine{color:var(--muted);font-size:.98rem;margin-top:22px;line-height:1.55}
+</style>
+{% if games %}
+  <div class="big">
+    <div><b>{{ total.avg }}</b><span>BATTING AVG</span></div>
+    <div><b>{{ total.h }}</b><span>HITS</span></div>
+    <div><b>{{ total.hr }}</b><span>HOME RUNS</span></div>
+    <div><b>{{ total.rbi }}</b><span>RBI</span></div>
+    <div><b>{{ total.r }}</b><span>RUNS</span></div>
+  </div>
+  <h2 style="margin-top:0;padding-top:0;border-top:none">Game by game</h2>
+  <div class="scroll"><table class="st">
+    <thead><tr><th class="n">Date</th><th class="n">Opponent</th><th>AVG</th>{% for key, label in fields %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for g in games %}<tr><td class="n">{{ g.date }}</td><td class="n">{{ g.opponent }}</td><td>{{ g.avg }}</td>{% for key, label in fields %}<td>{{ g[key] }}</td>{% endfor %}</tr>{% endfor %}
+    <tr class="tot"><td class="n">Season</td><td class="n">{{ total.g }} game{{ '' if total.g == 1 else 's' }}</td><td>{{ total.avg }}</td>{% for key, label in fields %}<td>{{ total[key] }}</td>{% endfor %}</tr>
+    </tbody>
+  </table></div>
+{% else %}
+  <p class="none">No stats have been entered for you yet this season. Check back after your next game.</p>
+{% endif %}
+<p class="fine">Unofficial &mdash; based on your manager's score sheets, so a number can change if it's corrected. AB = at-bats, R = runs, H = hits, 2B/3B/HR = doubles, triples, home runs, RBI = runs batted in, BB = walks.</p>
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="/">← Home</a>{% endblock %}

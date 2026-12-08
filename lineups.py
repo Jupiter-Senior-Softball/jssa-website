@@ -6,8 +6,10 @@ sheets.py so the big file stays untouched.
 
 Who is a manager comes from the Players tab the site already reads: the
 player with a mark (an X) in the "Manager" column is that team's manager. A
-manager signs in with their LAST NAME and their TEAM, which must match that
-marked player. There is no separate list of passwords to keep up.
+manager signs in with their LAST NAME, their TEAM and their EMAIL ADDRESS. The
+name and team must match that marked player, and the email must match the one on
+file for that player in the JSSA Players tab. There is no separate list of
+passwords to keep up.
 
 One new tab lives on the PRIVATE control sheet (created, with headers, the
 first time it's needed):
@@ -22,6 +24,9 @@ first time it's needed):
                    H | 2B | 3B | HR | RBI | BB | Saved At
                    Season and team totals are simply these rows added up.
 
+  Player Links     one private, unguessable link per player so a player can see
+                   their OWN stats: Key | Division | Team | Player | Token | Created
+
   Leaders Hidden   players a manager has chosen NOT to show on the public
                    League Leaders page: Key | Division | Team | Player | Saved At
 
@@ -33,6 +38,7 @@ rest of the site.
 import hashlib
 import hmac
 import re
+import secrets
 import datetime
 import time
 
@@ -52,6 +58,9 @@ STAT_HEADERS = ["Game", "Division", "Team", "Date", "Opponent", "Player",
 STAT_FIELDS = [("ab", "AB"), ("r", "R"), ("h", "H"), ("b2", "2B"),
                ("b3", "3B"), ("hr", "HR"), ("rbi", "RBI"), ("bb", "BB")]
 STAT_MAX = 99
+
+LINK_TAB = "Player Links"
+LINK_HEADERS = ["Key", "Division", "Team", "Player", "Token", "Created"]
 
 HIDDEN_TAB = "Leaders Hidden"
 HIDDEN_HEADERS = ["Key", "Division", "Team", "Player", "Saved At"]
@@ -168,10 +177,36 @@ def manager_teams():
     return out
 
 
-def find_manager(last_name, division, team):
+def _email_ok(manager_name, email):
+    """True when `email` is one of the addresses on file for this manager in the
+    JSSA Players tab (the master roster). Fails closed: no email typed, no
+    address on file, or no match all mean False. When the board has switched the
+    'Manager Email Check' setting OFF, this is skipped."""
+    try:
+        if not sheets.manager_email_check_on():
+            return True
+    except Exception:
+        pass
+    typed = str(email or "").strip().lower()
+    if not typed:
+        return False
+    try:
+        exact, loose = sheets._email_lookup()
+        on_file = sheets._find_email(manager_name, exact, loose)
+    except Exception:
+        return False
+    ok = False
+    for addr in re.split(r"[,;\s]+", on_file.lower()):
+        if addr and _same(addr, typed):
+            ok = True
+    return ok
+
+
+def find_manager(last_name, division, team, email=""):
     """{division, team, name} when this last name belongs to a player marked as
-    manager on that team, else None. Reads the live (briefly cached) roster, so
-    taking the X off someone locks them out within a minute or so."""
+    manager on that team AND the email matches the one on file for that manager
+    in the JSSA Players tab, else None. Reads the live (briefly cached) rosters,
+    so taking the X off someone locks them out within a minute or so."""
     want = _norm_name(last_name)
     if not want:
         return None
@@ -181,7 +216,8 @@ def find_manager(last_name, division, team):
             continue
         for m in t["managers"]:
             # Check every manager (no early exit) so timing gives nothing away.
-            if _same(_norm_name(m["last"]), want) and found is None:
+            if (_same(_norm_name(m["last"]), want) & _email_ok(m["name"], email)
+                    and found is None):
                 found = {"division": t["division"], "team": t["team"],
                          "name": m["name"]}
     return found
@@ -696,3 +732,121 @@ def division_leaders(top_n=None):
         _leaders_cache["data"] = out
         _leaders_cache["ts"] = now
     return out
+
+
+# ---------------------------------------------------------------------------
+# Private player links: each player's own stats page, reachable only by an
+# unguessable link their manager gives them
+# ---------------------------------------------------------------------------
+def _read_link_rows():
+    return sheets._control_tab_rows(LINK_TAB, LINK_HEADERS, [])
+
+
+def _append_link_rows(new_rows):
+    """Add rows to the Player Links tab (creating it if needed) in one call."""
+    import gspread
+    sh = sheets._control_sheet(readonly=False)
+    try:
+        ws = sh.worksheet(LINK_TAB)
+    except gspread.WorksheetNotFound:
+        ws = sh.add_worksheet(title=LINK_TAB, rows=1000, cols=len(LINK_HEADERS))
+        ws.update([LINK_HEADERS], "A1")
+    ws.append_rows(new_rows, value_input_option="RAW")
+
+
+def _replace_link_rows(key, team, new_rows):
+    _replace_rows(LINK_TAB, LINK_HEADERS, key, team, new_rows)
+
+
+_links_cache = {"data": None, "ts": 0.0}
+_LINKS_TTL = 60
+
+
+def _link_key(name):
+    return "link:" + str(name).strip().lower()
+
+
+def _link_records():
+    now = time.time()
+    with sheets._lock:
+        if _links_cache["data"] is not None and now - _links_cache["ts"] < _LINKS_TTL:
+            return _links_cache["data"]
+    try:
+        rows = _read_link_rows()
+    except Exception:
+        return _links_cache["data"] or []
+    out = []
+    if rows:
+        cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
+        read = sheets._row_reader(cols)
+        for r in rows[1:]:
+            g = read(r)
+            if g("key").startswith("link:") and g("token") and g("player"):
+                out.append({"division": sheets._norm_div(g("division")),
+                            "team": g("team"), "name": g("player"),
+                            "token": g("token")})
+    with sheets._lock:
+        _links_cache["data"] = out
+        _links_cache["ts"] = now
+    return out
+
+
+def _links_changed():
+    with sheets._lock:
+        _links_cache["ts"] = 0.0
+
+
+def team_links(team):
+    """{player name lowercased: token} for this team's players."""
+    return {r["name"].lower(): r["token"] for r in _link_records()
+            if _same_team(r["team"], team)}
+
+
+def create_links(division, team, roster_names):
+    """Give every roster player who doesn't have one a new private link.
+    Existing links are left exactly as they are. Returns how many were made."""
+    have = team_links(team)
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    rows = [[_link_key(n), division, team, n, secrets.token_urlsafe(12), stamp]
+            for n in roster_names if n.lower() not in have]
+    if rows:
+        _append_link_rows(rows)
+        _links_changed()
+    return len(rows)
+
+
+def reset_link(division, team, name, roster_names):
+    """Replace one player's link with a brand-new one (the old link stops
+    working at once). Only for someone on this team's roster."""
+    canon = {n.lower(): n for n in roster_names}.get(str(name).strip().lower())
+    if not canon:
+        return False
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    _replace_link_rows(_link_key(canon), team,
+                       [[_link_key(canon), division, team, canon,
+                         secrets.token_urlsafe(12), stamp]])
+    _links_changed()
+    return True
+
+
+def link_owner(token):
+    """{division, team, name} for a link token, or None. Tokens are long random
+    strings, so a wrong guess is simply 'not found'."""
+    token = str(token or "")
+    found = None
+    for r in _link_records():
+        if _same(r["token"], token) and found is None:
+            found = {"division": r["division"], "team": r["team"], "name": r["name"]}
+    return found
+
+
+def player_card(name):
+    """One player's own season line and game-by-game log (current season):
+    ({g, ab, r, h, b2, b3, hr, rbi, bb, avg}, [per-game dicts, newest first])."""
+    mine = [r for r in _stat_records(current_only=True)
+            if r["name"].lower() == str(name).lower()]
+    mine.sort(key=lambda r: sheets.game_sort_key({"date": r["date"]}), reverse=True)
+    total = dict({k: sum(r[k] for r in mine) for k, _ in STAT_FIELDS}, g=len(mine))
+    total["avg"] = _avg(total["h"], total["ab"])
+    games = [dict(r, avg=_avg(r["h"], r["ab"])) for r in mine]
+    return total, games
