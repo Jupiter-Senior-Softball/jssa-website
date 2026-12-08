@@ -884,6 +884,22 @@ def members_page_on():
     return _setting_on(("Members Page",), False)
 
 
+def leaders_page_on():
+    """Whether the public League Leaders page and its menu link are shown.
+
+    Driven by the 'Leaders Page' row on the Website Controls (or Site Settings)
+    tab. Defaults to OFF so it can ship dark: add ?leaders=on to the page address
+    to preview it, and set the row to ON when the board is ready."""
+    return _setting_on(("Leaders Page",), False)
+
+
+def leaders_show_numbers():
+    """Whether the leaders page shows the actual numbers (batting averages, home
+    run counts) beside the names. Driven by the 'Leaders Show Numbers' row;
+    defaults to ON. Set it to OFF to list names in order without any numbers."""
+    return _setting_on(("Leaders Show Numbers",), True)
+
+
 def season_name():
     """The season label shown above the homepage buttons in LEAGUE mode, e.g.
     'Fall 2026 Season'. Free text from the 'Season Name' row on the Website

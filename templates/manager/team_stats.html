@@ -13,7 +13,20 @@
   .st td.avg{font-weight:800;color:var(--navy)}
   .st tr.tot td{font-weight:800;background:#eef2fc;border-top:2px solid var(--navy)}
   .none{color:var(--muted);font-size:1.1rem}
+  .priv{margin-top:34px;padding:20px 22px;border:2px solid var(--line);border-radius:14px;background:#f8faff}
+  .priv h2{margin:0 0 6px;padding:0;border:none;font-size:1.3rem}
+  .priv p{margin:0 0 14px;color:var(--muted)}
+  .priv label{display:flex;align-items:center;gap:14px;min-height:54px;padding:6px 10px;border-bottom:1px solid var(--line);
+    font-family:var(--display);font-weight:700;color:var(--navy);font-size:1.1rem;cursor:pointer}
+  .priv label:last-of-type{border-bottom:none}
+  .priv input[type=checkbox]{width:28px;height:28px;flex:none;accent-color:var(--blue)}
+  .priv .btn{margin-top:16px;min-height:56px;font-size:1.1rem}
+  .msg{border-radius:12px;padding:14px 18px;margin-bottom:16px;font-weight:600}
+  .msg.good{background:#e8f6ee;border:1px solid #bfe3cd;color:#1a7f4b}
+  .msg.bad{background:var(--red-tint);border:1px solid #f0c9cb;color:#b3151b}
 </style>
+{% if saved == "ok" %}<div class="msg good" role="status">✓ Saved. The League Leaders list will update within a minute.</div>{% endif %}
+{% if saved == "failed" %}<div class="msg bad" role="alert">Sorry — that could not be saved just now. Please try again in a moment.</div>{% endif %}
 {% if rows %}
 <div class="scroll"><table class="st">
   <thead><tr><th class="n">Player</th><th>G</th><th>AVG</th>{% for key, label in fields %}<th>{{ label }}</th>{% endfor %}</tr></thead>
@@ -25,6 +38,18 @@
 <p class="none" style="margin-top:14px">G = games played · AVG = hits ÷ at-bats.</p>
 {% else %}
 <p class="none">No game stats have been entered yet. After your next game, tap <strong>Enter game stats</strong> on your games page.</p>
+{% endif %}
+
+{% if roster %}
+<form class="priv" method="post" action="{{ url_for('manager.team_privacy') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <h2>Who shows on the League Leaders page?</h2>
+  <p>Leave a player ticked to include them. Untick anyone who would rather not be listed &mdash; their numbers stay on this page, they just won't appear on the public leaders list.</p>
+  {% for n in roster %}
+  <label><input type="checkbox" name="show" value="{{ n }}"{% if n|lower not in hidden %} checked{% endif %}> {{ n }}</label>
+  {% endfor %}
+  <button class="btn btn-navy" type="submit">Save</button>
+</form>
 {% endif %}
 {% endblock %}
 {% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('manager.team_home') }}">← Back to my games</a>{% endblock %}

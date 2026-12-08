@@ -6,7 +6,8 @@ Manager portal — pages
     /manager/game/<id>          set the lineup for one game
     /manager/game/<id>/print    printable lineup + score sheet
     /manager/game/<id>/stats    enter the game's numbers after it's played
-    /manager/stats              the team's season totals so far
+    /manager/stats              the team's season totals so far, and who is
+                                shown on the public League Leaders page
 
 A manager signs in with their last name and their team. That has to match the
 player marked as manager (an X in the Manager column) on the Players tab, so
@@ -263,6 +264,27 @@ def stats_page(ent, token):
 @manager_required
 def team_stats(ent):
     rows, total = lineups.team_totals(ent["team"])
+    hidden = lineups.hidden_names(ent["team"])
+    roster = [p["name"] for p in lineups.team_roster(ent["division"], ent["team"])]
     return render_template("manager/team_stats.html", page_title="Team Stats",
                            ent=ent, rows=rows, total=total,
-                           fields=lineups.STAT_FIELDS)
+                           fields=lineups.STAT_FIELDS, roster=roster,
+                           hidden=hidden, saved=request.args.get("privacy"))
+
+
+@bp.route("/stats/privacy", methods=["POST"])
+@manager_required
+def team_privacy(ent):
+    """Which of this team's players appear on the public League Leaders page.
+    Ticked = shown; anyone left unticked is hidden. Hiding never removes their
+    numbers from the team's own stats page."""
+    if not _csrf_ok():
+        abort(400)
+    roster = [p["name"] for p in lineups.team_roster(ent["division"], ent["team"])]
+    try:
+        lineups.save_hidden(ent["division"], ent["team"], roster,
+                            request.form.getlist("show"))
+        lineups._leaders_cache["ts"] = 0.0      # show the change right away
+    except Exception:
+        return redirect(url_for("manager.team_stats", privacy="failed"))
+    return redirect(url_for("manager.team_stats", privacy="ok"))

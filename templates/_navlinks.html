@@ -28,7 +28,8 @@
   <div class="navmenu">
     <a href="/league/schedules">Schedules</a>
     <a href="/league/standings">Standings</a>
-    <a href="/league/teams">Teams</a>
+{% if leaders_page_on %}    <a href="/league/leaders">League Leaders</a>
+{% endif %}    <a href="/league/teams">Teams</a>
     <a href="/league/rosters">Rosters</a>
     <a href="/league/past-seasons">Past Seasons</a>
     <a href="/playing-rules">Playing Rules</a>
