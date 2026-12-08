@@ -1,4 +1,4 @@
-"""Manager portal: sign-in needs email AND code, a manager sees only their own
+"""Manager portal: sign-in needs the last name + team of the player marked manager (X in the Manager column), a manager sees only their own
 team, the lineup is checked and saved, subs come from the division's other
 teams, and the print sheet appears only after a lineup is saved. Fake data only."""
 import os, sys, datetime
@@ -12,12 +12,16 @@ today = datetime.datetime.now(sheets._EASTERN).date()
 fmt = lambda d: d.strftime("%m/%d/%Y")
 D1, D2, DPAST = fmt(today + datetime.timedelta(days=3)), fmt(today + datetime.timedelta(days=10)), fmt(today - datetime.timedelta(days=9))
 
-def P(*names): return [{"name": n, "slug": n.lower().replace(" ", "-"), "position": ""} for n in names]
+def P(*names, mgr=()):
+    return [{"name": n, "slug": n.lower().replace(" ", "-"), "position": "",
+             "last": n.split(" ", 1)[1],
+             "is_manager": n in mgr} for n in names]
 SEASON = {
     "rosters": {"RED": [
-        {"team": "Aces", "manager": "Al Aces", "players": P("Al Aces", "Bob Bat", "Cal Cox", "Dan Dee")},
-        {"team": "Bolts", "manager": "Ed Elm", "players": P("Ed Elm", "Fred Fox", "Gus Gray")},
-    ], "BLUE": [{"team": "Cubs", "manager": "Hal Hay", "players": P("Hal Hay", "Ivan Ivy")}]},
+        {"team": "Aces", "manager": "Al Aces", "players": P("Al Aces", "Bob Bat", "Cal Cox", "Dan Dee", mgr=("Al Aces",))},
+        {"team": "Bolts", "manager": "Ed Elm", "players": P("Ed Elm", "Fred Fox", "Gus Gray", mgr=("Ed Elm",))},
+    ], "BLUE": [{"team": "Cubs", "manager": "", "players": P("Hal Hay", "Ivan Ivy")},          # nobody marked manager
+             {"team": "Comets", "manager": "Gary De Luca", "players": P("Gary De Luca", "Jo Jay", mgr=("Gary De Luca",))}]},
     "schedule": [
         {"division": "RED", "date": D1, "dow": "", "time": "9:00 AM", "field": "JCP - Field 1", "home": "Aces", "away": "Bolts", "score_home": "", "score_away": "", "status": "Scheduled", "called_off": False},
         {"division": "RED", "date": D2, "dow": "", "time": "10:30 AM", "field": "JCP - Field 2", "home": "Bolts", "away": "Aces", "score_home": "", "score_away": "", "status": "Scheduled", "called_off": False},
@@ -28,12 +32,6 @@ SEASON = {
 sheets.league_season = lambda: SEASON
 lineups.configured = lambda: True
 
-access = [lineups.ACCESS_HEADERS,
-    ["RED", "Aces", "Al Aces", "Al@Example.com", "Ace 42"],
-    ["RED", "Bolts", "Ed Elm", "ed@example.com", "bolt7"],
-    ["BLUE", "Cubs", "Hal Hay", "", ""],            # blank email + code: must never match
-]
-lineups._read_access_rows = lambda: access
 store = []
 lineups._read_lineup_rows = lambda: [lineups.LINEUP_HEADERS] + store
 def fake_write(key, team, rows):
@@ -41,27 +39,37 @@ def fake_write(key, team, rows):
 lineups._write_lineup_rows = fake_write
 
 def fresh():
-    lineups._access_cache["rows"] = None
     return appmod.app.test_client()
 
-def login(c, email="al@example.com", code="ace42"):
-    return c.post("/manager", data={"email": email, "code": code})
+def login(c, last="Aces", team="RED|Aces"):
+    return c.post("/manager", data={"last_name": last, "team": team})
 
-# --- Sign-in -----------------------------------------------------------------
+# --- Sign-in: last name + team must match the player marked as manager -------
 c = fresh()
-assert c.get("/manager").status_code == 200
+page = c.get("/manager").get_data(as_text=True)
+assert 'name="last_name"' in page and 'name="team"' in page
+assert "Aces (RED)" in page and "Bolts (RED)" in page and "Comets (BLUE)" in page
+assert "Cubs" not in page, "a team with no manager marked can't sign in, so isn't offered"
 assert c.get("/manager/team").status_code == 302                       # not signed in
-r = login(c, code="wrong");            assert r.status_code == 200 and "match. Please check" in r.get_data(as_text=True)
-r = login(c, email="nobody@x.com");    assert "match. Please check" in r.get_data(as_text=True)
-r = login(c, email="", code="");       assert "match. Please check" in r.get_data(as_text=True)
-r = login(c, email="", code="");       assert c.get("/manager/team").status_code == 302
-# Blank row on the sheet: empty email + empty code is not a way in
-r = login(c, email="", code=""); assert "match. Please check" in r.get_data(as_text=True)
-# Right email, someone else's code
-r = login(c, email="al@example.com", code="bolt7"); assert "match. Please check" in r.get_data(as_text=True)
-# Capitals and spaces don't matter
-r = login(c, email=" AL@example.COM ", code="ACE  42")
-assert r.status_code == 302 and r.headers["Location"].endswith("/manager/team"), r.status_code
+for bad in (dict(last="Elm"),                       # right name, wrong team
+            dict(last="Bat"),                       # on the team but NOT the manager
+            dict(last="Nobody"),
+            dict(last=""),                          # blank name
+            dict(last="Hay", team="BLUE|Cubs"),     # team with no manager marked
+            dict(last="Aces", team=""),             # no team picked
+            dict(last="Aces", team="RED|Nope")):
+    r = login(c, **bad)
+    assert r.status_code == 200 and "match that last name" in r.get_data(as_text=True), bad
+    assert c.get("/manager/team").status_code == 302, bad
+# Capitals and spaces don't matter; a two-word last name works with or without the space
+r = login(c, last="  aCES "); assert r.status_code == 302 and r.headers["Location"].endswith("/manager/team")
+c4 = fresh()
+assert login(c4, last="de luca", team="BLUE|Comets").status_code == 302
+assert fresh().post("/manager", data={"last_name": "DeLuca", "team": "BLUE|Comets"}).status_code == 302
+assert "Comets" in c4.get("/manager/team").get_data(as_text=True)
+
+import manager_portal as mp
+mp._misses.clear()          # the wrong guesses above used up this test address's tries
 
 # --- Home: only Aces' own upcoming games -------------------------------------
 html = c.get("/manager/team").get_data(as_text=True)
@@ -132,7 +140,7 @@ assert html.index("Cal Cox") < html.index("Al Aces")
 
 # --- Isolation: another manager, another team --------------------------------
 c2 = fresh()
-r = login(c2, email="ed@example.com", code="bolt7"); assert r.status_code == 302
+r = login(c2, last="Elm", team="RED|Bolts"); assert r.status_code == 302
 # A game between OTHER teams (Cubs) or a made-up id is "not found" for them
 cubs_tok = lineups.game_token("BLUE", SEASON["schedule"][3])
 for bad in (cubs_tok, "000000000000"):
@@ -145,21 +153,25 @@ assert "Bolts" in html and "Al Aces" not in html
 html = c2.get("/manager/game/" + tok1).get_data(as_text=True)
 assert 'value="Fred Fox"' in html and 'value="Cal Cox"' not in html.split('id="subpick"')[0]
 
-# --- A changed code signs the manager out ------------------------------------
-access[1][4] = "newcode"
-lineups._access_cache["rows"] = None
+# --- Taking the X off the manager signs them out ----------------------------
+mp._misses.clear()
+aces_roster = SEASON["rosters"]["RED"][0]["players"]
+aces_roster[0]["is_manager"] = False
 assert c.get("/manager/team").status_code == 302
-access[1][4] = "Ace 42"; lineups._access_cache["rows"] = None
-assert c.get("/manager/team").status_code == 302                      # old sign-in stays dead
+assert login(c).status_code == 200                                    # and can't sign back in
+aces_roster[0]["is_manager"] = True
 assert login(c).status_code == 302 and c.get("/manager/team").status_code == 200
+# A different person with the X (a co-manager) also gets in, to that team only
+aces_roster[1]["is_manager"] = True                                   # Bob Bat now also manager
+assert login(fresh(), last="Bat").status_code == 302
+aces_roster[1]["is_manager"] = False
 
 # --- Sign out and guess limit -------------------------------------------------
 assert c.post("/manager/logout").status_code == 302 and c.get("/manager/team").status_code == 302
-import manager_portal as mp
 mp._misses.clear()
 c3 = fresh()
-for _ in range(mp._MAX_MISSES): login(c3, code="nope")
-r = login(c3, email="al@example.com", code="ace42")                  # even the right code is refused now
+for _ in range(mp._MAX_MISSES): login(c3, last="nope")
+r = login(c3)                                                         # even a right answer is refused now
 assert "Too many tries" in r.get_data(as_text=True)
 mp._misses.clear()
 print("manager portal: all checks passed")

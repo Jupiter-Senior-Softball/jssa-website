@@ -6,6 +6,7 @@
   html{font-size:112.5%}
   .login-form{max-width:420px}
   .login-form label{display:block;font-family:var(--display);font-weight:700;color:var(--navy);margin-bottom:8px;font-size:1.1rem}
+  .login-form select{width:100%;font-family:var(--body);font-size:1.15rem;min-height:56px;padding:0 14px;border:2px solid var(--line);border-radius:12px;margin-bottom:20px;background:#fff;color:var(--ink)}
   .login-form input{width:100%;font-family:var(--body);font-size:1.15rem;padding:15px 16px;border:2px solid var(--line);border-radius:12px;margin-bottom:20px}
   .login-form input:focus{outline:3px solid var(--blue);outline-offset:1px}
   .err{background:var(--red-tint);color:#b3151b;border-radius:12px;padding:14px 16px;margin-bottom:20px;font-weight:600}
@@ -17,13 +18,16 @@
 {% else %}
   {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
   <form class="login-form" method="post" action="{{ url_for('manager.login') }}">
-    <label for="email">Your email address</label>
-    <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" autocapitalize="none" autofocus required>
-    <label for="code">Your manager code</label>
-    <input type="text" id="code" name="code" autocomplete="off" autocapitalize="none" required>
+    <label for="team">Your team</label>
+    <select id="team" name="team" required>
+      <option value="">Choose your team…</option>
+      {% for t in teams %}<option value="{{ t.division }}|{{ t.team }}"{% if chosen == t.division ~ '|' ~ t.team %} selected{% endif %}>{{ t.team }} ({{ t.division }})</option>{% endfor %}
+    </select>
+    <label for="last_name">Your last name</label>
+    <input type="text" id="last_name" name="last_name" value="{{ last }}" autocomplete="family-name" autocapitalize="words" required>
     <button class="btn btn-navy" type="submit">Sign in</button>
   </form>
-  <p class="help">Use the email address and manager code the league gave you. You'll only see your own team.</p>
+  <p class="help">Choose your team and type your last name. You'll only see your own team's games and roster.</p>
 {% endif %}
 {% endblock %}
 {% block footer_btns %}<a class="btn btn-navy" href="/">← Home</a>{% endblock %}

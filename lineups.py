@@ -4,13 +4,13 @@ Manager portal — data layer
 Everything the team-manager portal needs from Google Sheets, kept apart from
 sheets.py so the big file stays untouched.
 
-Two new tabs live on the PRIVATE control sheet (they are created, with headers,
-the first time they're needed):
+Who is a manager comes from the Players tab the site already reads: the
+player with a mark (an X) in the "Manager" column is that team's manager. A
+manager signs in with their LAST NAME and their TEAM, which must match that
+marked player. There is no separate list of passwords to keep up.
 
-  Manager Access   one row per team:  Division | Team | Manager Name |
-                   Manager Email | Manager Code
-                   Tom fills in the email and code. A manager signs in with
-                   BOTH; a row with a blank email or code never matches.
+One new tab lives on the PRIVATE control sheet (created, with headers, the
+first time it's needed):
 
   Lineups          one row per player per game:
                    Game | Division | Team | Date | Time | Opponent | Bat # |
@@ -24,13 +24,10 @@ rest of the site.
 import hashlib
 import hmac
 import re
-import time
 import datetime
 
 import sheets
 
-ACCESS_TAB = "Manager Access"
-ACCESS_HEADERS = ["Division", "Team", "Manager Name", "Manager Email", "Manager Code"]
 LINEUP_TAB = "Lineups"
 LINEUP_HEADERS = ["Game", "Division", "Team", "Date", "Time", "Opponent",
                   "Bat #", "Player", "Position", "Status", "Sub", "Saved At"]
@@ -54,9 +51,6 @@ POSITIONS = [
 ]
 POSITION_CODES = [code for code, _ in POSITIONS]
 
-_ACCESS_TTL = 60  # seconds — a changed code takes effect within a minute
-_access_cache = {"rows": None, "ts": 0.0}
-
 
 # ---------------------------------------------------------------------------
 # Small helpers
@@ -65,13 +59,9 @@ def configured():
     return bool(sheets.CONTROL_SHEET_ID and sheets._SA_JSON)
 
 
-def _norm_email(s):
-    return str(s or "").strip().lower()
-
-
-def _norm_code(s):
-    """Capitals and spaces don't matter: 'Aces 42' == 'aces42'."""
-    return "".join(str(s or "").split()).lower()
+def _norm_name(s):
+    """Capitals, spaces, dots and dashes don't matter: 'De Luca' == 'deluca'."""
+    return re.sub(r"[^a-z0-9]", "", str(s or "").lower())
 
 
 def _same(a, b):
@@ -82,37 +72,9 @@ def _same_team(a, b):
     return sheets._squash(a) == sheets._squash(b)
 
 
-def code_fingerprint(secret_key, email, code):
-    """A one-way stamp of an email + code, kept in the manager's session cookie
-    instead of the code itself. Changing the code in the sheet changes what the
-    sheet's stamp would be, which signs the old session out."""
-    msg = (_norm_email(email) + "\n" + _norm_code(code)).encode("utf-8")
-    return hmac.new(str(secret_key).encode("utf-8"), msg, hashlib.sha256).hexdigest()
-
-
 # ---------------------------------------------------------------------------
 # Sheet access (the only functions that touch Google — tests replace these)
 # ---------------------------------------------------------------------------
-def _access_seed():
-    """First-time rows for the Manager Access tab: every team and its manager's
-    NAME (from the Players tab), with email and code left for Tom to fill in."""
-    seed = []
-    try:
-        rosters = sheets.league_season().get("rosters", {})
-        for div in ("RED", "WHITE", "BLUE"):
-            for t in rosters.get(div, []):
-                seed.append([div, t.get("team", ""), t.get("manager", ""), "", ""])
-    except Exception:
-        pass
-    return seed
-
-
-def _read_access_rows():
-    """Raw rows of the Manager Access tab (header first). Creates the tab the
-    first time. Raises if the sheet can't be reached."""
-    return sheets._control_tab_rows(ACCESS_TAB, ACCESS_HEADERS, _access_seed())
-
-
 def _read_lineup_rows():
     """Raw rows of the Lineups tab (header first). Creates it the first time."""
     return sheets._control_tab_rows(LINEUP_TAB, LINEUP_HEADERS, [])
@@ -146,55 +108,40 @@ def _write_lineup_rows(game_key, team, new_rows):
 
 
 # ---------------------------------------------------------------------------
-# Sign-in
+# Sign-in (last name + team, checked against the Manager column)
 # ---------------------------------------------------------------------------
-def access_entries(force=False):
-    """[{division, team, name, email, code}] from the Manager Access tab,
-    cached for a minute. If Google hiccups the last good copy is kept."""
-    now = time.time()
-    with sheets._lock:
-        if (not force and _access_cache["rows"] is not None
-                and now - _access_cache["ts"] < _ACCESS_TTL):
-            return _access_cache["rows"]
-    try:
-        rows = _read_access_rows()
-    except Exception:
-        return _access_cache["rows"] or []
+def manager_teams():
+    """Every team that has a manager marked on the Players tab, for the
+    sign-in drop-down: [{division, team, managers:[{name, last}]}]."""
     out = []
-    hi = None
-    for i, r in enumerate(rows):
-        low = [sheets._clean(c).lower() for c in r]
-        if "team" in low and "manager email" in low:
-            hi = i
-            cols = {n: ci for ci, n in enumerate(low)}
-            break
-    if hi is not None:
-        read = sheets._row_reader(cols)
-        for r in rows[hi + 1:]:
-            g = read(r)
-            out.append({"division": sheets._norm_div(g("division")),
-                        "team": g("team"), "name": g("manager name"),
-                        "email": _norm_email(g("manager email")),
-                        "code": _norm_code(g("manager code"))})
-    with sheets._lock:
-        _access_cache["rows"] = out
-        _access_cache["ts"] = now
+    rosters = sheets.league_season().get("rosters", {})
+    for div in ("RED", "WHITE", "BLUE"):
+        for t in rosters.get(div, []):
+            mgrs = [{"name": p["name"],
+                     "last": p.get("last") or p["name"].split()[-1]}
+                    for p in t.get("players", []) if p.get("is_manager")]
+            if mgrs:
+                out.append({"division": div, "team": t.get("team", ""),
+                            "managers": mgrs})
     return out
 
 
-def find_manager(email, code):
-    """The access entry whose email AND code both match, else None. A blank
-    email, code, division or team on the sheet never matches anything."""
-    e, c = _norm_email(email), _norm_code(code)
-    if not e or not c:
+def find_manager(last_name, division, team):
+    """{division, team, name} when this last name belongs to a player marked as
+    manager on that team, else None. Reads the live (briefly cached) roster, so
+    taking the X off someone locks them out within a minute or so."""
+    want = _norm_name(last_name)
+    if not want:
         return None
     found = None
-    for ent in access_entries():
-        if not (ent["email"] and ent["code"] and ent["division"] and ent["team"]):
+    for t in manager_teams():
+        if t["division"] != division or not _same_team(t["team"], team):
             continue
-        # Compare every row (no early exit) so timing doesn't hint at a hit.
-        if _same(ent["email"], e) & _same(ent["code"], c) and found is None:
-            found = ent
+        for m in t["managers"]:
+            # Check every manager (no early exit) so timing gives nothing away.
+            if _same(_norm_name(m["last"]), want) and found is None:
+                found = {"division": t["division"], "team": t["team"],
+                         "name": m["name"]}
     return found
 
 

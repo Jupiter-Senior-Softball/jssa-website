@@ -6,9 +6,11 @@ Manager portal — pages
     /manager/game/<id>          set the lineup for one game
     /manager/game/<id>/print    printable lineup + score sheet
 
-A manager only ever sees the ONE team their email + code belong to. The sign-in
-is checked again on every page, so changing or blanking a code on the
-"Manager Access" tab locks that manager out within about a minute.
+A manager signs in with their last name and their team. That has to match the
+player marked as manager (an X in the Manager column) on the Players tab, so
+there is nothing separate to maintain. A manager only ever sees that ONE team.
+The sign-in is checked again on every page, so taking the X off someone locks
+them out within about a minute.
 """
 
 import functools
@@ -24,7 +26,7 @@ import sheets
 
 bp = Blueprint("manager", __name__, url_prefix="/manager")
 
-# Sign-in guesses: at most this many misses per address / per email in the
+# Sign-in guesses: at most this many misses per address in the
 # window, then a short lock. Kept in memory (resets on deploy) — it only has
 # to stop someone guessing codes, not keep a record.
 _MAX_MISSES = 8
@@ -44,32 +46,21 @@ def _recent_misses(key):
     return len(hits)
 
 
-def _locked(email):
-    return (_recent_misses("ip:" + _client_id()) >= _MAX_MISSES
-            or _recent_misses("em:" + lineups._norm_email(email)) >= _MAX_MISSES)
+def _locked():
+    return _recent_misses("ip:" + _client_id()) >= _MAX_MISSES
 
 
-def _note_miss(email):
-    now = time.time()
-    _misses.setdefault("ip:" + _client_id(), []).append(now)
-    _misses.setdefault("em:" + lineups._norm_email(email), []).append(now)
+def _note_miss():
+    _misses.setdefault("ip:" + _client_id(), []).append(time.time())
 
 
 def current_manager():
-    """The access entry for the signed-in manager, or None. Re-checked against
-    the sheet each time (the sheet is cached for a minute)."""
+    """The signed-in manager {division, team, name}, or None. Re-checked against
+    the roster each time (which is cached for a short while)."""
     s = session.get("mgr")
     if not s:
         return None
-    for ent in lineups.access_entries():
-        if not (ent["email"] and ent["code"] and ent["division"] and ent["team"]):
-            continue
-        if ent["email"] != s.get("email"):
-            continue
-        want = lineups.code_fingerprint(current_app.secret_key, ent["email"], ent["code"])
-        if hmac.compare_digest(want, str(s.get("fp", ""))):
-            return ent
-    return None
+    return lineups.find_manager(s.get("last", ""), s.get("div", ""), s.get("team", ""))
 
 
 def manager_required(view):
@@ -107,26 +98,30 @@ def login():
     if request.method == "GET" and current_manager() is not None:
         return redirect(url_for("manager.team_home"))
     error = None
-    email = ""
+    last = ""
+    chosen = ""
+    teams = lineups.manager_teams() if lineups.configured() else []
     if request.method == "POST":
-        email = request.form.get("email", "")
-        code = request.form.get("code", "")
-        if _locked(email):
+        last = request.form.get("last_name", "")
+        chosen = request.form.get("team", "")
+        div, _, team = chosen.partition("|")
+        if _locked():
             error = "Too many tries. Please wait about 15 minutes and try again."
         else:
-            ent = lineups.find_manager(email, code)
+            ent = lineups.find_manager(last, div, team) if team else None
             if ent is None:
-                _note_miss(email)
-                error = ("That email and manager code don't match. Please check "
-                         "both and try again, or ask the league for help.")
+                _note_miss()
+                error = ("We couldn't match that last name to the manager of that "
+                         "team. Please check the spelling and the team, or ask the "
+                         "league for help.")
             else:
-                session["mgr"] = {"email": ent["email"],
-                                  "fp": lineups.code_fingerprint(
-                                      current_app.secret_key, ent["email"], ent["code"])}
+                session["mgr"] = {"last": lineups._norm_name(last),
+                                  "div": ent["division"], "team": ent["team"]}
                 session.permanent = True      # stay signed in on their phone
                 return redirect(url_for("manager.team_home"))
     return render_template("manager/login.html", page_title="Manager Sign-In",
-                           error=error, email=email, configured=lineups.configured())
+                           error=error, last=last, chosen=chosen, teams=teams,
+                           configured=lineups.configured())
 
 
 @bp.route("/logout", methods=["POST"])
