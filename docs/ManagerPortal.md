@@ -97,3 +97,13 @@ hits, home runs, RBI, runs and doubles (ties share a place).
 - **New season:** only games on the current schedule count. When you replace the
   schedule for January, the leaders start fresh with nothing to reset; last
   season's rows stay in the **Game Stats** tab.
+
+## Sample League Leaders page (to show managers)
+**/league/leaders/sample** is a copy of the leaders page filled with made-up
+players and numbers (every team is "Sample ...", every surname a baseball word),
+with a yellow SAMPLE PREVIEW box on top. It is always available (it doesn't use
+the Leaders Page switch), reads no sheet, isn't in any menu, and is kept out of
+search engines. It is not secret, but it contains no real information; send the
+link to managers so they can see what the page will look like. The data is the
+same on every visit. It runs through the same code as the real page, so it shows
+exactly the layout and rules (ties, qualifying at-bats) the real one will use.

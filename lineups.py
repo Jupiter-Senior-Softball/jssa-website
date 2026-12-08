@@ -662,24 +662,17 @@ def _rank(entries, top_n):
     return rows, more
 
 
-def division_leaders(top_n=None):
-    """Current-season leaders for the public page:
+def compute_leaders(rosters, recs, hidden, top_n=None):
+    """The leaders maths on its own, with no sheet access: give it the rosters
+    ({DIV: [{team, players:[{name}]}]}), the stat rows (as _stat_records makes
+    them) and the set of hidden names, and it returns
         {DIV: {"teams": [team,...], "games": n, "has_data": bool,
-               "categories": [{key,label,rows:[{rank,name,team,value}]}],
+               "categories": [{key,label,rows:[{rank,name,team,value}],more}],
                "team_best": [{team, names, value}]}}
-    Players a manager has hidden are left out. Batting average needs
-    QUALIFY_AB_PER_GAME at-bats per game the player's team has played (so a
-    one-at-bat .1000 doesn't top the list). Cached for a minute."""
+    Batting average needs QUALIFY_AB_PER_GAME at-bats per game the player's team
+    has played (so a one-at-bat 1.000 doesn't top the list). The real page and the
+    sample page both use this, so the sample shows exactly what the real one will."""
     top_n = top_n or LEADERS_TOP_N
-    now = time.time()
-    with sheets._lock:
-        if _leaders_cache["data"] is not None and now - _leaders_cache["ts"] < _LEADERS_TTL:
-            return _leaders_cache["data"]
-    season = sheets.league_season()
-    rosters = season.get("rosters", {})
-    recs = _stat_records(current_only=True)
-    hidden = hidden_names()
-
     out = {}
     for div in ("RED", "WHITE", "BLUE"):
         teams = [t.get("team", "") for t in rosters.get(div, [])]
@@ -728,6 +721,19 @@ def division_leaders(top_n=None):
         out[div] = {"teams": teams,
                     "games": max((len(g) for g in played.values()), default=0),
                     "has_data": bool(mine), "categories": cats, "team_best": best}
+    return out
+
+
+def division_leaders(top_n=None):
+    """Current-season leaders for the public page, from the saved Game Stats and
+    the hidden-players list. Players a manager has hidden are left out. Cached
+    for a minute."""
+    now = time.time()
+    with sheets._lock:
+        if _leaders_cache["data"] is not None and now - _leaders_cache["ts"] < _LEADERS_TTL:
+            return _leaders_cache["data"]
+    out = compute_leaders(sheets.league_season().get("rosters", {}),
+                          _stat_records(current_only=True), hidden_names(), top_n)
     with sheets._lock:
         _leaders_cache["data"] = out
         _leaders_cache["ts"] = now
