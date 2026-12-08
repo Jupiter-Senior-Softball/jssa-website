@@ -1,0 +1,79 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ section_eyebrow }}{% endblock %}
+{% block sub %}<p class="sub">Who's hitting this season, by division. Built from the score sheets our team managers turn in after each game.</p>{% endblock %}
+{% block body %}
+<style>
+  .page-main{max-width:1000px}
+  .divwrap{margin:0 0 34px}
+  .divhead{display:inline-block;font-family:var(--display);font-weight:800;font-size:1.15rem;
+    letter-spacing:.04em;color:#fff;padding:8px 18px;border-radius:10px;margin-bottom:6px}
+  .divhead.RED{background:var(--red)} .divhead.BLUE{background:var(--blue)} .divhead.WHITE{background:var(--navy)}
+  .asof{color:var(--muted);margin:0 0 18px}
+  h3.sec{font-size:1.3rem;margin:26px 0 12px}
+  .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+  .cat{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px 20px}
+  .cat h4{font-family:var(--display);font-weight:800;font-size:1.15rem;color:var(--navy);margin:0 0 10px;
+    padding-bottom:8px;border-bottom:3px solid var(--blue-tint)}
+  .cat ol{list-style:none;margin:0;padding:0}
+  .cat li{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:1.08rem}
+  .cat li:last-child{border-bottom:none}
+  .cat .rk{flex:none;width:1.9rem;font-family:var(--display);font-weight:800;color:var(--red)}
+  .cat .who{flex:1;font-weight:700;color:var(--navy)}
+  .cat .who small{display:block;font-weight:500;color:var(--muted);font-size:.9rem}
+  .cat .val{flex:none;font-family:var(--display);font-weight:800;font-size:1.2rem;color:var(--navy)}
+  .cat .empty{color:var(--muted);padding:8px 0}
+  .best{background:var(--blue-tint);border-radius:14px;padding:6px 20px}
+  .best li{display:flex;align-items:baseline;gap:10px;padding:11px 0;border-bottom:1px solid #d9e1f5;list-style:none;font-size:1.1rem}
+  .best li:last-child{border-bottom:none}
+  .best ul{margin:0;padding:0}
+  .best .t{flex:none;min-width:8.5rem;font-family:var(--display);font-weight:800;color:var(--navy)}
+  .best .n{flex:1;font-weight:700}
+  .best .v{font-family:var(--display);font-weight:800;color:var(--navy)}
+  .fine{color:var(--muted);font-size:.98rem;margin-top:26px;line-height:1.55}
+  .none{color:var(--muted);font-size:1.1rem}
+</style>
+{% set picker_label = 'league leaders' %}
+{% include "_divpicker.html" %}
+{% for div in ['RED','WHITE','BLUE'] %}
+  {% set d = leaders[div] %}
+  {% if d.teams or d.has_data %}
+  <div class="divwrap" data-div="{{ div }}">
+    <div class="divhead {{ div }}">{{ div }} DIVISION</div>
+    {% if d.has_data %}
+      <p class="asof">After {{ d.games }} game{{ '' if d.games == 1 else 's' }} reported.</p>
+
+      {% if d.team_best %}
+      <h3 class="sec">Top hitter on each team</h3>
+      <div class="best"><ul>
+        {% for t in d.team_best %}
+        <li><span class="t">{{ t.team }}</span><span class="n">{{ t.names|join(' & ') }}</span>{% if show_numbers %}<span class="v">{{ t.value }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul></div>
+      {% endif %}
+
+      <h3 class="sec">Division leaders</h3>
+      <div class="cats">
+        {% for c in d.categories %}
+        <div class="cat">
+          <h4>{{ c.label }}</h4>
+          {% if c.rows %}
+          <ol>
+            {% for r in c.rows %}
+            <li><span class="rk">{{ r.rank }}</span><span class="who">{{ r.name }}<small>{{ r.team }}</small></span>{% if show_numbers %}<span class="val">{{ r.value }}</span>{% endif %}</li>
+            {% endfor %}
+          </ol>
+          {% endif %}
+          {% if c.more %}<p class="empty">{{ '…and ' if c.rows else '' }}{{ c.more.count }} {{ 'other ' if c.rows else '' }}player{{ '' if c.more.count == 1 else 's' }} tied{% if c.more.rank %} for {{ c.more.rank }}{{ 'st' if c.more.rank % 10 == 1 and c.more.rank != 11 else 'nd' if c.more.rank % 10 == 2 and c.more.rank != 12 else 'rd' if c.more.rank % 10 == 3 and c.more.rank != 13 else 'th' }} place{% endif %}.</p>
+          {% elif not c.rows %}<p class="empty">Nobody yet.</p>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="none">No game stats have been reported for this division yet. Check back after the next game.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+{% endfor %}
+<p class="fine">Unofficial &mdash; based on the score sheets managers turn in, so a number can change if a score is corrected. Batting average counts hitters with at least {{ qualify }} at-bats per team game so far. Players can choose, through their manager, not to be listed.</p>
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="/league/standings">← Standings</a>{% endblock %}

@@ -22,6 +22,9 @@ first time it's needed):
                    H | 2B | 3B | HR | RBI | BB | Saved At
                    Season and team totals are simply these rows added up.
 
+  Leaders Hidden   players a manager has chosen NOT to show on the public
+                   League Leaders page: Key | Division | Team | Player | Saved At
+
 Rosters, schedule and teams are NOT stored here — they're read from the
 existing league data (sheets.league_season), so the portal always matches the
 rest of the site.
@@ -31,6 +34,7 @@ import hashlib
 import hmac
 import re
 import datetime
+import time
 
 import sheets
 
@@ -48,6 +52,17 @@ STAT_HEADERS = ["Game", "Division", "Team", "Date", "Opponent", "Player",
 STAT_FIELDS = [("ab", "AB"), ("r", "R"), ("h", "H"), ("b2", "2B"),
                ("b3", "3B"), ("hr", "HR"), ("rbi", "RBI"), ("bb", "BB")]
 STAT_MAX = 99
+
+HIDDEN_TAB = "Leaders Hidden"
+HIDDEN_HEADERS = ["Key", "Division", "Team", "Player", "Saved At"]
+HIDDEN_KEY = "hidden"            # sits in column A so the shared row-replacer works
+
+# League leaders: what is ranked, how many places are shown, and how many
+# at-bats per team game a hitter needs to be in the batting-average race.
+LEADER_CATEGORIES = [("avg", "Batting Average"), ("h", "Hits"), ("hr", "Home Runs"),
+                     ("rbi", "RBI"), ("r", "Runs Scored"), ("b2", "Doubles")]
+LEADERS_TOP_N = 5
+QUALIFY_AB_PER_GAME = 1.5
 
 POSITIONS = [
     ("P", "Pitcher"),
@@ -399,23 +414,35 @@ def save_lineup(division, team, game, entries):
 # ---------------------------------------------------------------------------
 # Game stats (entered after the game) and season totals
 # ---------------------------------------------------------------------------
-def _stat_records(team):
-    """Every saved stat row for this team as dicts (all games)."""
+def _stat_records(team=None, current_only=False):
+    """Saved stat rows as dicts: one team's (team=...) or everyone's. With
+    current_only=True, only games that are on the CURRENT schedule count, so
+    replacing the schedule for a new season starts the totals fresh with
+    nothing to reset (last season's rows stay in the sheet)."""
     try:
         rows = _read_stat_rows()
     except Exception:
         return []
     if not rows:
         return []
+    keep = None
+    if current_only:
+        keep = {game_key(g.get("division", ""), g)
+                for g in sheets.league_season().get("schedule", [])}
     cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
     read = sheets._row_reader(cols)
     out = []
     for r in rows[1:]:
         g = read(r)
-        if not g("game") or not g("player") or not _same_team(g("team"), team):
+        if not g("game") or not g("player"):
+            continue
+        if team is not None and not _same_team(g("team"), team):
+            continue
+        if keep is not None and g("game") not in keep:
             continue
         rec = {"game": g("game"), "name": g("player"), "date": g("date"),
-               "opponent": g("opponent")}
+               "opponent": g("opponent"), "team": g("team"),
+               "division": sheets._norm_div(g("division"))}
         for key, label in STAT_FIELDS:
             v = g(label.lower())
             rec[key] = int(v) if v.isdigit() else 0
@@ -503,7 +530,7 @@ def team_totals(team):
     """Season totals for one team's players, built from the saved games:
     ([{name, g, ab, r, h, b2, b3, hr, rbi, bb, avg}], team_row). Best batting
     average first (players without an at-bat last)."""
-    recs = _stat_records(team)
+    recs = _stat_records(team, current_only=True)
     by = {}
     for r in recs:
         p = by.setdefault(r["name"].lower(), dict({k: 0 for k, _ in STAT_FIELDS},
@@ -519,3 +546,153 @@ def team_totals(team):
                  name="Team", g=len({r["game"] for r in recs}))
     total["avg"] = _avg(total["h"], total["ab"])
     return rows, total
+
+
+# ---------------------------------------------------------------------------
+# League leaders (public page) and who a manager has chosen to hide
+# ---------------------------------------------------------------------------
+def _read_hidden_rows():
+    return sheets._control_tab_rows(HIDDEN_TAB, HIDDEN_HEADERS, [])
+
+
+def _write_hidden_rows(team, new_rows):
+    _replace_rows(HIDDEN_TAB, HIDDEN_HEADERS, HIDDEN_KEY, team, new_rows)
+
+
+def _hidden_records():
+    try:
+        rows = _read_hidden_rows()
+    except Exception:
+        return []
+    if not rows:
+        return []
+    cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
+    read = sheets._row_reader(cols)
+    out = []
+    for r in rows[1:]:
+        g = read(r)
+        if g("key") == HIDDEN_KEY and g("player"):
+            out.append({"team": g("team"), "name": g("player")})
+    return out
+
+
+def hidden_names(team=None):
+    """Lowercased names a manager has hidden from the public leaders page: this
+    team's (team=...) or, for the public page, everyone's. If ANY team's manager
+    has hidden a player, that player stays hidden."""
+    return {h["name"].lower() for h in _hidden_records()
+            if team is None or _same_team(h["team"], team)}
+
+
+def save_hidden(division, team, roster_names, shown_names):
+    """Hide every roster player the manager did NOT leave ticked. Replaces this
+    team's previous choices."""
+    shown = {n.strip().lower() for n in shown_names}
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    rows = [[HIDDEN_KEY, division, team, n, stamp]
+            for n in roster_names if n.lower() not in shown]
+    _write_hidden_rows(team, rows)
+    return len(rows)
+
+
+_leaders_cache = {"data": None, "ts": 0.0}
+_LEADERS_TTL = 60
+
+
+def _rank(entries, top_n):
+    """Sort best-first and number the places. Ties share a place, and everyone
+    tied at the last shown place stays on the list, but a pile of ties can't
+    make a card endless: past top_n + 2 names the last tied group is dropped and
+    reported instead. Returns (rows, more) where more is None or
+    {"count": n, "rank": place-or-None} for the people left off.
+    entries: [(sortvalue, shownvalue, name, team)]."""
+    entries = sorted(entries, key=lambda e: (-e[0], e[2]))
+    rows = []
+    for e in entries:
+        place = 1 + sum(1 for o in entries if o[0] > e[0])
+        if place > top_n:
+            break
+        rows.append({"rank": place, "name": e[2], "team": e[3], "value": e[1]})
+    more, dropped_n, ranks = None, 0, set()
+    cap = top_n + 2
+    while len(rows) > cap:
+        last = rows[-1]["rank"]
+        dropped = [r for r in rows if r["rank"] == last]
+        rows = [r for r in rows if r["rank"] != last]
+        dropped_n += len(dropped)
+        ranks.add(last)
+    if dropped_n:
+        more = {"count": dropped_n, "rank": ranks.pop() if len(ranks) == 1 else None}
+    return rows, more
+
+
+def division_leaders(top_n=None):
+    """Current-season leaders for the public page:
+        {DIV: {"teams": [team,...], "games": n, "has_data": bool,
+               "categories": [{key,label,rows:[{rank,name,team,value}]}],
+               "team_best": [{team, names, value}]}}
+    Players a manager has hidden are left out. Batting average needs
+    QUALIFY_AB_PER_GAME at-bats per game the player's team has played (so a
+    one-at-bat .1000 doesn't top the list). Cached for a minute."""
+    top_n = top_n or LEADERS_TOP_N
+    now = time.time()
+    with sheets._lock:
+        if _leaders_cache["data"] is not None and now - _leaders_cache["ts"] < _LEADERS_TTL:
+            return _leaders_cache["data"]
+    season = sheets.league_season()
+    rosters = season.get("rosters", {})
+    recs = _stat_records(current_only=True)
+    hidden = hidden_names()
+
+    out = {}
+    for div in ("RED", "WHITE", "BLUE"):
+        teams = [t.get("team", "") for t in rosters.get(div, [])]
+        home = {}                                   # player -> roster team
+        for t in rosters.get(div, []):
+            for p in t.get("players", []):
+                home.setdefault(p["name"].lower(), t.get("team", ""))
+        mine = [r for r in recs if r["division"] == div and r["name"].lower() not in hidden]
+        # How many games each team has played (any stats saved for it).
+        played = {}
+        for r in recs:
+            if r["division"] == div:
+                played.setdefault(sheets._squash(r["team"]), set()).add(r["game"])
+        agg = {}
+        for r in mine:
+            a = agg.setdefault(r["name"].lower(), dict({k: 0 for k, _ in STAT_FIELDS},
+                                                       name=r["name"], teams={}))
+            for k, _ in STAT_FIELDS:
+                a[k] += r[k]
+            a["teams"][r["team"]] = a["teams"].get(r["team"], 0) + 1
+        for a in agg.values():
+            a["team"] = home.get(a["name"].lower()) or max(a["teams"], key=a["teams"].get)
+            games = len(played.get(sheets._squash(a["team"]), ()))
+            a["need"] = -(-int(QUALIFY_AB_PER_GAME * 2 * games) // 2)     # ceil(1.5 x games)
+            a["qualified"] = a["ab"] > 0 and a["ab"] >= a["need"]
+        cats = []
+        for key, label in LEADER_CATEGORIES:
+            if key == "avg":
+                pool = [(a["h"] / a["ab"], _avg(a["h"], a["ab"]), a["name"], a["team"])
+                        for a in agg.values() if a["qualified"] and a["h"] > 0]
+            else:
+                pool = [(a[key], a[key], a["name"], a["team"])
+                        for a in agg.values() if a[key] > 0]
+            rows_, more_ = _rank(pool, top_n)
+            cats.append({"key": key, "label": label, "rows": rows_, "more": more_})
+        best = []
+        for t in teams:
+            ours = [a for a in agg.values() if _same_team(a["team"], t)
+                    and a["qualified"] and a["h"] > 0]
+            if not ours:
+                continue
+            top = max(a["h"] / a["ab"] for a in ours)
+            names = sorted(a["name"] for a in ours if a["h"] / a["ab"] == top)
+            lead = next(a for a in ours if a["name"] == names[0])
+            best.append({"team": t, "names": names, "value": _avg(lead["h"], lead["ab"])})
+        out[div] = {"teams": teams,
+                    "games": max((len(g) for g in played.values()), default=0),
+                    "has_data": bool(mine), "categories": cats, "team_best": best}
+    with sheets._lock:
+        _leaders_cache["data"] = out
+        _leaders_cache["ts"] = now
+    return out

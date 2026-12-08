@@ -44,10 +44,31 @@ Two tabs on the private control sheet are created automatically:
   numbers, or admin pages). Eight wrong tries in a row from one device pauses
   sign-in for about 15 minutes.
 - Positions are defined in `lineups.py` (`POSITIONS`) if the list should change.
-- Division league leaders and the player opt-out are the next step (not built yet).
 - Stats are tied to the game the same way lineups are, so a moved game needs its stats re-entered.
 
 ## Undo
 Everything is new files plus one line in `app.py` and a tiny addition in
 `sheets.py` (each player's last name). Reverting the pull request removes the
 feature; the rest of the site is untouched.
+
+## League Leaders (public page) — switched OFF until you turn it on
+Page: **/league/leaders** (division buttons like the other league pages). Shows,
+per division: the top hitter on each team, and the top 5 in batting average,
+hits, home runs, RBI, runs and doubles (ties share a place).
+
+- **Preview before it's public:** add `?leaders=on` to the address
+  (`/league/leaders?leaders=on`). Only you see it; nothing is saved.
+- **Turn it on for everyone:** on the Website Controls (or Site Settings) tab add
+  a row **Leaders Page** = `ON`. Set it back to `OFF` any time. A **League
+  Leaders** link then appears under League Games in the menu.
+- **Names without numbers:** add a row **Leaders Show Numbers** = `OFF` to list
+  names in order with no averages or counts. Default is ON.
+- **Who is listed:** each manager can untick players on **My team's stats** ->
+  "Who shows on the League Leaders page?". Unticked players never appear on the
+  public page (their numbers stay on the team's own page). Choices are kept in a
+  **Leaders Hidden** tab and carry over to later seasons.
+- **Batting average** needs at least 1.5 at-bats per game the player's team has
+  played, so one lucky at-bat can't top the list.
+- **New season:** only games on the current schedule count. When you replace the
+  schedule for January, the leaders start fresh with nothing to reset; last
+  season's rows stay in the **Game Stats** tab.

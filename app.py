@@ -47,6 +47,7 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
 
 # Team-manager portal (/manager): lineups and printable score sheets.
+import lineups  # noqa: E402
 import manager_portal  # noqa: E402
 app.register_blueprint(manager_portal.bp)
 
@@ -92,6 +93,7 @@ def _season_context():
     return {"season_mode": mode, "season_name": name,
             "season_first_pitch": first_pitch,
             "members_page_on": _members_page_visible(),
+            "leaders_page_on": _leaders_page_visible(),
             "photo_gallery_on": _photo_gallery_visible()}
 
 
@@ -102,6 +104,21 @@ def _photo_gallery_visible():
         return sheets.photo_gallery_on()
     except Exception:
         return True
+
+
+def _leaders_page_visible():
+    """True when the League Leaders page and its menu link should be shown.
+    Follows the 'Leaders Page' row on the Website Controls tab. Adding
+    ?leaders=on to the address previews it for that one page view only, so the
+    board can look it over (and a manager can check their own numbers) before it
+    is switched on for everyone."""
+    peek = (request.args.get("leaders") or "").strip().upper()
+    if peek in ("ON", "OFF"):
+        return peek == "ON"
+    try:
+        return sheets.leaders_page_on()
+    except Exception:
+        return False
 
 
 def _members_page_visible():
@@ -683,6 +700,30 @@ def league_team_calendar(division, team_slug):
            calendar_feed.slug(team)))
     resp.headers["Cache-Control"] = "public, max-age=900"
     return resp
+
+
+@app.route("/league/leaders")
+def league_leaders():
+    """Division leaders from the managers' game stats: batting average, hits,
+    home runs, RBI, runs, doubles, plus the top hitter on each team. Players a
+    manager has hidden are left out. Switched by the 'Leaders Page' row."""
+    if not _leaders_page_visible():
+        return redirect("/")
+    try:
+        leaders = lineups.division_leaders()
+    except Exception:
+        leaders = {d: {"teams": [], "games": 0, "has_data": False,
+                       "categories": [], "team_best": []}
+                   for d in ("RED", "WHITE", "BLUE")}
+    try:
+        show_numbers = sheets.leaders_show_numbers()
+    except Exception:
+        show_numbers = True
+    return render_template("pages/league-leaders.html",
+                           page_title="League Leaders",
+                           section_eyebrow="League Games",
+                           leaders=leaders, show_numbers=show_numbers,
+                           qualify=lineups.QUALIFY_AB_PER_GAME)
 
 
 @app.route("/league/<section>")
