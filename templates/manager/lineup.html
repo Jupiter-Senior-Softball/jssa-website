@@ -1,0 +1,148 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ ent.team }} · {{ ent.division }} Division{% endblock %}
+{% block sub %}<p class="sub">{{ game.dow }}{% if game.dow %}, {% endif %}{{ game.date }}{% if game.time %} · {{ game.time }}{% endif %} — {{ "vs." if game.is_home else "at" }} <strong>{{ game.opponent }}</strong>{% if game.field %} · {{ game.field }}{% endif %}</p>{% endblock %}
+{% block body %}
+{% macro row(r) %}
+  <li class="prow{% if r.status == 'OUT' %} out{% endif %}">
+    <span class="num" aria-hidden="true"></span>
+    <span class="nm">{{ r.name }}{% if r.sub %} <em class="subtag">SUB</em>{% endif %}</span>
+    <input type="hidden" name="name" value="{{ r.name }}">
+    <select name="status" class="st" aria-label="{{ r.name }} playing or out">
+      <option value="IN"{% if r.status != 'OUT' %} selected{% endif %}>Playing</option>
+      <option value="OUT"{% if r.status == 'OUT' %} selected{% endif %}>Out</option>
+    </select>
+    <select name="pos" class="ps" aria-label="{{ r.name }} position">
+      <option value="">Position…</option>
+      {% for code, label in positions %}<option value="{{ code }}"{% if r.pos == code %} selected{% endif %}>{{ code }} – {{ label }}</option>{% endfor %}
+    </select>
+    <span class="mv">
+      <button type="button" class="up" aria-label="Move {{ r.name }} up">▲</button>
+      <button type="button" class="dn" aria-label="Move {{ r.name }} down">▼</button>
+    </span>
+    {% if r.sub %}<button type="button" class="rm">Remove</button>{% endif %}
+  </li>
+{% endmacro %}
+<style>
+  html{font-size:112.5%}
+  .page-main{max-width:940px}
+  .msg{border-radius:12px;padding:14px 18px;margin-bottom:16px;font-weight:600}
+  .msg.bad{background:var(--red-tint);border:1px solid #f0c9cb;color:#b3151b}
+  .msg.warn{background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12}
+  .msg ul{margin:6px 0 0 1.2em;font-weight:500}
+  .howto{color:var(--muted);margin-bottom:18px}
+  ol.plist{list-style:none;margin:0;padding:0}
+  .prow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;margin-bottom:10px;
+    border:1px solid var(--line);border-left:8px solid var(--blue);border-radius:12px;background:#fff}
+  .prow.out{border-left-color:#b9c0cf;background:#f4f5f8}
+  .prow.out .nm{color:var(--muted);text-decoration:line-through}
+  .num{width:2.4rem;height:2.4rem;border-radius:50%;background:var(--navy);color:#fff;display:inline-flex;
+    align-items:center;justify-content:center;font-family:var(--display);font-weight:800;font-size:1.1rem;flex:none}
+  .prow.out .num{background:#b9c0cf}
+  .nm{flex:1 1 150px;min-width:0;font-family:var(--display);font-weight:700;color:var(--navy);font-size:1.15rem}
+  .subtag{font-style:normal;font-size:.72rem;letter-spacing:.08em;background:var(--red);color:#fff;border-radius:6px;padding:2px 7px;vertical-align:middle}
+  select{font:inherit;font-size:1.05rem;min-height:50px;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  select{min-width:0;max-width:100%}
+  select.ps{flex:0 1 250px}
+  .mv{display:inline-flex;gap:6px}
+  .mv button,.rm{min-height:50px;min-width:50px;border:2px solid var(--line);background:#fff;color:var(--navy);
+    border-radius:10px;font-size:1.1rem;font-weight:700;cursor:pointer}
+  .mv button:hover,.rm:hover{border-color:var(--navy)}
+  .rm{padding:0 14px;font-size:.95rem;color:#b3151b}
+  .addsub{margin:26px 0 10px;padding:18px;border:2px dashed var(--line);border-radius:14px;background:#f8faff}
+  .addsub h3{margin:0 0 4px}
+  .addsub p{margin:0 0 12px;color:var(--muted)}
+  .addsub .line{display:flex;flex-wrap:wrap;gap:10px}
+  .addsub select{flex:1 1 260px}
+  .savebar{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+  .savebar .btn{min-height:56px;font-size:1.1rem}
+  #subnote{color:#b3151b;font-weight:600;margin-top:10px}
+  @media(min-width:760px){.prow{flex-wrap:nowrap}.rm{margin-left:0}}
+  @media(max-width:759px){
+    .prow{display:grid;grid-template-columns:2.4rem 1fr 1.9fr;gap:10px;padding:12px}
+    .article{padding:16px}.page-main{padding-left:14px;padding-right:14px}
+    .num{grid-column:1;grid-row:1}
+    .nm{grid-column:2 / 4;grid-row:1}
+    select.st{grid-column:1 / 3;grid-row:2;width:100%}
+    select.ps{grid-column:3;grid-row:2;width:100%}
+    .rm{grid-column:1 / 3;grid-row:3;justify-self:start}
+    .mv{grid-column:3;grid-row:3;justify-self:end}
+  }</style>
+
+{% if problems %}<div class="msg bad" role="alert">Please fix this before saving:<ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+{% if warnings %}<div class="msg warn" role="status">Heads up:<ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+
+<p class="howto"><strong>1.</strong> Mark who's playing. <strong>2.</strong> Pick each position. <strong>3.</strong> Use the ▲ ▼ buttons to set the batting order. <strong>4.</strong> Save.
+{% if not has_saved %}<br>We started you from your last saved lineup, so you may only need a few changes.{% endif %}</p>
+
+<form method="post" id="lineupform" action="{{ url_for('manager.lineup_page', token=game.token) }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <ol class="plist" id="plist">
+    {% for r in rows %}{{ row(r) }}{% endfor %}
+  </ol>
+
+  <div class="addsub">
+    <h3>Need a sub?</h3>
+    <p>Pick a player from another team in your division and add them to tonight's lineup.</p>
+    <div class="line">
+      <select id="subpick" aria-label="Choose a sub">
+        <option value="">Choose a player…</option>
+        {% for t in pool %}
+          <optgroup label="{{ t.team }}">
+            {% for n in t.players %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+      <button type="button" class="btn btn-ghost" id="subadd">+ Add sub</button>
+    </div>
+    <div id="subnote" role="alert"></div>
+  </div>
+
+  <div class="savebar">
+    <button class="btn btn-navy" type="submit">Save lineup</button>
+    <a class="btn btn-ghost" href="{{ url_for('manager.team_home') }}">Cancel</a>
+  </div>
+</form>
+
+<template id="subrow">{{ row({'name': '__NAME__', 'pos': '', 'status': 'IN', 'sub': True}) }}</template>
+
+<script>
+(function(){
+  var list = document.getElementById('plist');
+  function renumber(){
+    var n = 0;
+    Array.prototype.forEach.call(list.children, function(li){
+      var out = li.querySelector('.st').value === 'OUT';
+      li.classList.toggle('out', out);
+      li.querySelector('.num').textContent = out ? '–' : String(++n);
+    });
+  }
+  list.addEventListener('click', function(e){
+    var li = e.target.closest('.prow'); if(!li) return;
+    if(e.target.closest('.up') && li.previousElementSibling){ list.insertBefore(li, li.previousElementSibling); li.querySelector('.up').focus(); }
+    else if(e.target.closest('.dn') && li.nextElementSibling){ list.insertBefore(li.nextElementSibling, li); li.querySelector('.dn').focus(); }
+    else if(e.target.closest('.rm')){ li.remove(); }
+    renumber();
+  });
+  list.addEventListener('change', renumber);
+
+  var pick = document.getElementById('subpick'), note = document.getElementById('subnote');
+  document.getElementById('subadd').addEventListener('click', function(){
+    note.textContent = '';
+    var name = pick.value; if(!name){ note.textContent = 'Choose a player from the list first.'; return; }
+    var have = Array.prototype.some.call(list.querySelectorAll('input[name=name]'), function(i){ return i.value === name; });
+    if(have){ note.textContent = name + ' is already in the lineup.'; return; }
+    var safe = name.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    var html = document.getElementById('subrow').innerHTML.split('__NAME__').join(safe);
+    var tmp = document.createElement('ol');
+    tmp.innerHTML = html;
+    var li = tmp.firstElementChild;
+    list.appendChild(li);
+    pick.value = '';
+    renumber();
+    li.scrollIntoView({behavior:'smooth', block:'center'});
+  });
+  renumber();
+})();
+</script>
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('manager.team_home') }}">← Back to my games</a>{% endblock %}
