@@ -35,7 +35,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from flask import (
-    Flask, render_template, jsonify, abort,
+    Flask, render_template, jsonify, abort, make_response,
     request, redirect, url_for, session,
 )
 
@@ -727,6 +727,21 @@ def league_leaders():
                            section_eyebrow="League Games",
                            leaders=leaders, show_numbers=show_numbers,
                            qualify=lineups.QUALIFY_AB_PER_GAME)
+
+
+@app.route("/league/leaders/sample")
+def league_leaders_sample():
+    """A SAMPLE of the League Leaders page, with made-up players, teams and
+    numbers, so managers can see what it will look like. Always available (it
+    doesn't depend on the 'Leaders Page' switch), reads no sheet, isn't in any
+    menu, and is kept out of search engines."""
+    import sample_leaders
+    resp = make_response(render_template(
+        "pages/league-leaders.html", page_title="League Leaders (Sample)",
+        section_eyebrow="League Games", leaders=sample_leaders.sample_leaders(),
+        show_numbers=True, qualify=lineups.QUALIFY_AB_PER_GAME, sample=True))
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp
 
 
 @app.route("/league/<section>")

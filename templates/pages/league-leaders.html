@@ -2,6 +2,7 @@
 {% block eyebrow %}{{ section_eyebrow }}{% endblock %}
 {% block sub %}<p class="sub">Who's hitting this season, by division. Built from the score sheets our team managers turn in after each game.</p>{% endblock %}
 {% block body %}
+{% if sample %}<div style="background:#fff3c4;border:2px solid #e0a800;color:#5c4400;border-radius:12px;padding:16px 18px;margin:0 0 22px;font-family:var(--display);font-weight:700;font-size:1.1rem;line-height:1.45">SAMPLE PREVIEW &mdash; every name, team and number on this page is made up, to show how the League Leaders page will look. Real stats will appear once managers enter their games.</div>{% endif %}
 <style>
   .page-main{max-width:1000px}
   .divwrap{margin:0 0 34px}
@@ -76,4 +77,4 @@
 {% endfor %}
 <p class="fine">Unofficial &mdash; based on the score sheets managers turn in, so a number can change if a score is corrected. Batting average counts hitters with at least {{ qualify }} at-bats per team game so far. Players can choose, through their manager, not to be listed.</p>
 {% endblock %}
-{% block footer_btns %}<a class="btn btn-navy" href="/league/standings">← Standings</a>{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ "/" if sample else "/league/standings" }}">{{ "← Home" if sample else "← Standings" }}</a>{% endblock %}
