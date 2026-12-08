@@ -5,6 +5,8 @@ Manager portal — pages
     /manager/team               the manager's own team: upcoming games
     /manager/game/<id>          set the lineup for one game
     /manager/game/<id>/print    printable lineup + score sheet
+    /manager/game/<id>/stats    enter the game's numbers after it's played
+    /manager/stats              the team's season totals so far
 
 A manager signs in with their last name and their team. That has to match the
 player marked as manager (an X in the Manager column) on the Players tab, so
@@ -136,11 +138,22 @@ def team_home(ent):
     div, team = ent["division"], ent["team"]
     games = lineups.team_games(div, team)
     saved = lineups.saved_game_keys(team)
+    stats = lineups.saved_stat_counts(team)
     for g in games:
         g["saved_in"] = saved.get(lineups.game_key(div, g))
+        g["stats_in"] = stats.get(lineups.game_key(div, g))
+    # Earlier games only matter for entering stats / reprinting, so list the
+    # ones that had a lineup saved (most recent first).
+    earlier = []
+    for g in lineups.team_games(div, team, earlier=True):
+        key = lineups.game_key(div, g)
+        if key in saved:
+            g["saved_in"], g["stats_in"] = saved[key], stats.get(key)
+            earlier.append(g)
     roster = lineups.team_roster(div, team)
     return render_template("manager/home.html", page_title=team, ent=ent,
-                           games=games, roster_count=len(roster),
+                           games=games, earlier=earlier[:10],
+                           roster_count=len(roster),
                            flash=request.args.get("saved"))
 
 
@@ -203,3 +216,53 @@ def print_sheet(ent, token):
                            batters=batters, outs=outs, blanks=blanks,
                            row_h=round(row_h, 3), innings=7,
                            pos_label=label)
+
+
+def _stat_rows_for_form(batters, saved):
+    out = []
+    for b in batters:
+        have = saved.get(b["name"].lower(), {})
+        out.append(dict({k: have.get(k, 0) for k, _ in lineups.STAT_FIELDS},
+                        name=b["name"], pos=b["pos"], sub=b["sub"]))
+    return out
+
+
+@bp.route("/game/<token>/stats", methods=["GET", "POST"])
+@manager_required
+def stats_page(ent, token):
+    div, team = ent["division"], ent["team"]
+    game = _game_or_404(ent, token)
+    lineup = lineups.saved_lineup(div, team, game)
+    batters = [r for r in (lineup or []) if r["status"] == "IN"]
+    if not batters:
+        return redirect(url_for("manager.lineup_page", token=token))
+    problems, warnings, saved_ok = [], [], False
+    if request.method == "POST":
+        if not _csrf_ok():
+            abort(400)
+        form = {k: request.form.getlist(k)
+                for k in ["name"] + [k for k, _ in lineups.STAT_FIELDS]}
+        rows, problems = lineups.clean_stats(batters, form)
+        if not problems:
+            try:
+                lineups.save_stats(div, team, game, rows)
+                saved_ok = True
+                warnings = lineups.stat_warnings(rows, game)
+            except Exception:
+                problems.append("Sorry — the stats could not be saved just now. "
+                                "Nothing was lost on this page; please try again in a moment.")
+        shown = _stat_rows_for_form(batters, {r["name"].lower(): r for r in rows})
+    else:
+        shown = _stat_rows_for_form(batters, lineups.saved_stats(div, team, game))
+    return render_template("manager/stats.html", page_title="Game Stats", ent=ent,
+                           game=game, rows=shown, fields=lineups.STAT_FIELDS,
+                           problems=problems, warnings=warnings, saved_ok=saved_ok)
+
+
+@bp.route("/stats")
+@manager_required
+def team_stats(ent):
+    rows, total = lineups.team_totals(ent["team"])
+    return render_template("manager/team_stats.html", page_title="Team Stats",
+                           ent=ent, rows=rows, total=total,
+                           fields=lineups.STAT_FIELDS)

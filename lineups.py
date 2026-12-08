@@ -16,6 +16,12 @@ first time it's needed):
                    Game | Division | Team | Date | Time | Opponent | Bat # |
                    Player | Position | Status | Sub | Saved At
 
+  Game Stats       one row per player per game, entered by the manager after
+                   the game (the numbers off the printed score sheet):
+                   Game | Division | Team | Date | Opponent | Player | AB | R |
+                   H | 2B | 3B | HR | RBI | BB | Saved At
+                   Season and team totals are simply these rows added up.
+
 Rosters, schedule and teams are NOT stored here — they're read from the
 existing league data (sheets.league_season), so the portal always matches the
 rest of the site.
@@ -35,6 +41,14 @@ LINEUP_HEADERS = ["Game", "Division", "Team", "Date", "Time", "Opponent",
 # The positions in the drop-down: 4 outfielders, pitcher, catcher and 5
 # infielders (11 in the field), plus Extra Hitter for players who bat but do
 # not field. Change this list and every page follows.
+STAT_TAB = "Game Stats"
+STAT_HEADERS = ["Game", "Division", "Team", "Date", "Opponent", "Player",
+                "AB", "R", "H", "2B", "3B", "HR", "RBI", "BB", "Saved At"]
+# (key, column label) in the same order as the printed score sheet.
+STAT_FIELDS = [("ab", "AB"), ("r", "R"), ("h", "H"), ("b2", "2B"),
+               ("b3", "3B"), ("hr", "HR"), ("rbi", "RBI"), ("bb", "BB")]
+STAT_MAX = 99
+
 POSITIONS = [
     ("P", "Pitcher"),
     ("C", "Catcher"),
@@ -80,17 +94,17 @@ def _read_lineup_rows():
     return sheets._control_tab_rows(LINEUP_TAB, LINEUP_HEADERS, [])
 
 
-def _write_lineup_rows(game_key, team, new_rows):
-    """Replace this team's saved rows for one game with `new_rows`.
+def _replace_rows(tab, headers, game_key, team, new_rows):
+    """In `tab`, replace this team's rows for one game with `new_rows`.
     The old rows are deleted first and the new ones appended, so a save never
-    leaves two copies behind."""
+    leaves two copies behind. (Game is column A, Team is column C.)"""
     import gspread
     sh = sheets._control_sheet(readonly=False)
     try:
-        ws = sh.worksheet(LINEUP_TAB)
+        ws = sh.worksheet(tab)
     except gspread.WorksheetNotFound:
-        ws = sh.add_worksheet(title=LINEUP_TAB, rows=1000, cols=len(LINEUP_HEADERS))
-        ws.update([LINEUP_HEADERS], "A1")
+        ws = sh.add_worksheet(title=tab, rows=1000, cols=len(headers))
+        ws.update([headers], "A1")
     values = ws.get_all_values()
     doomed = [i + 1 for i, r in enumerate(values[1:], start=1)
               if len(r) > 2 and r[0] == game_key and _same_team(r[2], team)]
@@ -105,6 +119,19 @@ def _write_lineup_rows(game_key, team, new_rows):
         ws.delete_rows(start, end)
     if new_rows:
         ws.append_rows(new_rows, value_input_option="RAW")
+
+
+def _write_lineup_rows(game_key, team, new_rows):
+    _replace_rows(LINEUP_TAB, LINEUP_HEADERS, game_key, team, new_rows)
+
+
+def _read_stat_rows():
+    """Raw rows of the Game Stats tab (header first). Creates it the first time."""
+    return sheets._control_tab_rows(STAT_TAB, STAT_HEADERS, [])
+
+
+def _write_stat_rows(game_key, team, new_rows):
+    _replace_rows(STAT_TAB, STAT_HEADERS, game_key, team, new_rows)
 
 
 # ---------------------------------------------------------------------------
@@ -183,9 +210,11 @@ def game_key(division, game):
                      game.get("home", ""), game.get("away", "")])
 
 
-def team_games(division, team, today=None):
-    """This team's games that are still to be played, soonest first. Each is
-    the schedule row plus: token, opponent, is_home."""
+def team_games(division, team, today=None, earlier=False):
+    """This team's games, each the schedule row plus: token, opponent, is_home.
+    Default: games still to be played, soonest first. With earlier=True: the
+    games that are over (date passed or score entered), most recent first.
+    Cancelled / postponed games are in neither list."""
     today = today or datetime.datetime.now(sheets._EASTERN).date()
     games = [g for g in sheets.league_season().get("schedule", [])
              if g.get("division") == division
@@ -195,21 +224,26 @@ def team_games(division, team, today=None):
     for g in games:
         if g.get("called_off"):
             continue
-        if g.get("score_home", "") != "" and g.get("score_away", "") != "":
-            continue                       # already played and scored
+        over = g.get("score_home", "") != "" and g.get("score_away", "") != ""
         key = sheets.game_sort_key(g)
         if key[0] == 0 and key[1].date() < today:
-            continue                       # date has passed
+            over = True                    # date has passed
+        if over != earlier:
+            continue
         is_home = _same_team(g.get("home"), team)
         out.append(dict(g, token=game_token(division, g), is_home=is_home,
                         opponent=g.get("away") if is_home else g.get("home")))
+    if earlier:
+        out.reverse()
     return out
 
 
 def find_game(division, team, token):
-    for g in team_games(division, team):
-        if g["token"] == token:
-            return g
+    """One of this team's games (upcoming or already played) by its id."""
+    for earlier in (False, True):
+        for g in team_games(division, team, earlier=earlier):
+            if g["token"] == token:
+                return g
     return None
 
 
@@ -360,3 +394,128 @@ def save_lineup(division, team, game, entries):
                      "Yes" if e["sub"] else "", stamp])
     _write_lineup_rows(key, team, rows)
     return len(rows)
+
+
+# ---------------------------------------------------------------------------
+# Game stats (entered after the game) and season totals
+# ---------------------------------------------------------------------------
+def _stat_records(team):
+    """Every saved stat row for this team as dicts (all games)."""
+    try:
+        rows = _read_stat_rows()
+    except Exception:
+        return []
+    if not rows:
+        return []
+    cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
+    read = sheets._row_reader(cols)
+    out = []
+    for r in rows[1:]:
+        g = read(r)
+        if not g("game") or not g("player") or not _same_team(g("team"), team):
+            continue
+        rec = {"game": g("game"), "name": g("player"), "date": g("date"),
+               "opponent": g("opponent")}
+        for key, label in STAT_FIELDS:
+            v = g(label.lower())
+            rec[key] = int(v) if v.isdigit() else 0
+        out.append(rec)
+    return out
+
+
+def saved_stat_counts(team):
+    """{game_key: number of players with stats saved} for this team."""
+    out = {}
+    for r in _stat_records(team):
+        out[r["game"]] = out.get(r["game"], 0) + 1
+    return out
+
+
+def saved_stats(division, team, game):
+    """{player name lowercased: {ab, r, ...}} already saved for this game."""
+    key = game_key(division, game)
+    return {r["name"].lower(): r for r in _stat_records(team) if r["game"] == key}
+
+
+def clean_stats(batters, form):
+    """Check the submitted numbers. `batters` are the saved lineup's IN players
+    (the only people stats can be entered for); `form` maps each field to a list,
+    parallel to form['name']. Returns (rows, problems) where rows are
+    [{name, ab, r, ...}] in batting order. Blank means 0."""
+    names = form.get("name", [])
+    allowed = {b["name"].lower(): b["name"] for b in batters}
+    got, problems = {}, []
+    for i, raw in enumerate(names):
+        k = raw.strip().lower()
+        if k not in allowed:
+            problems.append("%s isn't in this game's lineup." % raw.strip())
+            continue
+        who, row = allowed[k], {}
+        for key, label in STAT_FIELDS:
+            vals = form.get(key, [])
+            txt = (vals[i] if i < len(vals) else "").strip() or "0"
+            if not txt.isdigit() or int(txt) > STAT_MAX:
+                problems.append("%s: %s must be a whole number from 0 to %d." % (who, label, STAT_MAX))
+                row[key] = 0
+            else:
+                row[key] = int(txt)
+        if row["h"] > row["ab"]:
+            problems.append("%s: hits (%d) can't be more than at-bats (%d)." % (who, row["h"], row["ab"]))
+        if row["b2"] + row["b3"] + row["hr"] > row["h"]:
+            problems.append("%s: doubles + triples + home runs can't be more than hits." % who)
+        got[who.lower()] = dict(row, name=who)
+    rows = []
+    for b in batters:          # keep batting order; a missing player counts as zeros
+        rows.append(got.get(b["name"].lower())
+                    or dict({k: 0 for k, _ in STAT_FIELDS}, name=b["name"]))
+    return rows, problems
+
+
+def stat_warnings(rows, game):
+    """Gentle checks that never block a save."""
+    out = []
+    runs = sum(r["r"] for r in rows)
+    mine = game.get("score_home") if game.get("is_home") else game.get("score_away")
+    if str(mine or "").isdigit() and int(mine) != runs:
+        out.append("The runs you entered add up to %d, but the final score on "
+                   "the website shows %s for your team." % (runs, mine))
+    return out
+
+
+def save_stats(division, team, game, rows):
+    """Write the stats for one game, replacing anything saved before."""
+    key = game_key(division, game)
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    out = [[key, division, team, game.get("date", ""), game.get("opponent", ""),
+            r["name"]] + [r[k] for k, _ in STAT_FIELDS] + [stamp] for r in rows]
+    _write_stat_rows(key, team, out)
+    return len(out)
+
+
+def _avg(h, ab):
+    if not ab:
+        return "—"
+    v = "%.3f" % (h / ab)
+    return v[1:] if v.startswith("0") else v      # .333, but 1.000
+
+
+def team_totals(team):
+    """Season totals for one team's players, built from the saved games:
+    ([{name, g, ab, r, h, b2, b3, hr, rbi, bb, avg}], team_row). Best batting
+    average first (players without an at-bat last)."""
+    recs = _stat_records(team)
+    by = {}
+    for r in recs:
+        p = by.setdefault(r["name"].lower(), dict({k: 0 for k, _ in STAT_FIELDS},
+                                                  name=r["name"], g=0))
+        p["g"] += 1
+        for k, _ in STAT_FIELDS:
+            p[k] += r[k]
+    rows = list(by.values())
+    for p in rows:
+        p["avg"] = _avg(p["h"], p["ab"])
+    rows.sort(key=lambda p: (-(p["h"] / p["ab"]) if p["ab"] else 1, -p["ab"], p["name"]))
+    total = dict({k: sum(p[k] for p in rows) for k, _ in STAT_FIELDS},
+                 name="Team", g=len({r["game"] for r in recs}))
+    total["avg"] = _avg(total["h"], total["ab"])
+    return rows, total
