@@ -1,0 +1,40 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ ent.division }} Division · Manager{% endblock %}
+{% block sub %}<p class="sub">Your upcoming games. Tap a game to set who's playing, the batting order and positions.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .saved{background:#e8f6ee;border:1px solid #bfe3cd;color:#1a7f4b;border-radius:12px;padding:14px 18px;margin-bottom:20px;font-weight:600}
+  .game{border:1px solid var(--line);border-left:10px solid var(--blue);border-radius:14px;padding:20px 22px;margin-bottom:16px;background:#fff}
+  .game .when{font-family:var(--display);font-weight:800;font-size:1.3rem;color:var(--navy)}
+  .game .vs{font-size:1.1rem;margin:4px 0 10px}
+  .game .where{color:var(--muted);font-size:1rem}
+  .status{display:inline-block;font-weight:700;border-radius:999px;padding:5px 14px;font-size:.95rem;margin:10px 0 14px}
+  .status.ok{background:#e8f6ee;color:#1a7f4b}
+  .status.todo{background:#fff8e6;color:#7a5b12}
+  .btns{display:flex;flex-wrap:wrap;gap:12px}
+  .none{color:var(--muted);font-size:1.1rem}
+  .signout{margin-top:30px}
+  .signout button{background:none;border:none;color:var(--blue);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;padding:8px 0}
+</style>
+{% if flash %}<div class="saved" role="status">✓ Lineup saved.</div>{% endif %}
+<h2 style="margin-top:0;padding-top:0;border-top:none">{{ ent.team }}</h2>
+{% if not roster_count %}<p class="none">We couldn't find a roster for your team yet. Please let the league know.</p>{% endif %}
+{% for g in games %}
+  <div class="game">
+    <div class="when">{{ g.dow }}{% if g.dow %}, {% endif %}{{ g.date }}{% if g.time %} · {{ g.time }}{% endif %}</div>
+    <div class="vs">{{ "vs." if g.is_home else "at" }} <strong>{{ g.opponent }}</strong></div>
+    {% if g.field %}<div class="where">{{ g.field }}</div>{% endif %}
+    {% if g.saved_in %}<span class="status ok">✓ Lineup saved · {{ g.saved_in }} playing</span>
+    {% else %}<span class="status todo">Lineup not set yet</span>{% endif %}
+    <div class="btns">
+      <a class="btn btn-navy" href="{{ url_for('manager.lineup_page', token=g.token) }}">{{ "Change lineup" if g.saved_in else "Set lineup" }}</a>
+      {% if g.saved_in %}<a class="btn btn-ghost" href="{{ url_for('manager.print_sheet', token=g.token) }}" target="_blank" rel="noopener">🖨 Print score sheet</a>{% endif %}
+    </div>
+  </div>
+{% else %}
+  <p class="none">No upcoming games are on the schedule for your team right now.</p>
+{% endfor %}
+<form class="signout" method="post" action="{{ url_for('manager.logout') }}"><button type="submit">Sign out</button></form>
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="/">← Home</a>{% endblock %}

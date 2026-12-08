@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ ent.team }} · Score Sheet · {{ game.date }}</title>
+<style>
+  @page{size:letter landscape;margin:.4in}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;background:#eef1f6}
+  .bar{display:flex;gap:12px;align-items:center;justify-content:center;padding:14px;background:#16233f;color:#fff;font-size:18px}
+  .bar a,.bar button{font:inherit;font-weight:700;color:#16233f;background:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer;text-decoration:none}
+  .sheet{width:10.2in;margin:14px auto;background:#fff;padding:.25in;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+  h1{margin:0;font-size:22pt;letter-spacing:.01em}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #16233f;padding-bottom:6px;margin-bottom:8px}
+  .top .sub{font-size:11pt;text-align:right;line-height:1.35}
+  .top .lg{font-size:10pt;letter-spacing:.14em;text-transform:uppercase;color:#d8262b;font-weight:700}
+  .meta{display:flex;gap:26px;font-size:10.5pt;margin-bottom:8px}
+  .meta span{flex:1;border-bottom:1px solid #111;padding-bottom:1px;white-space:nowrap}
+  .meta b{font-weight:700}
+  table{border-collapse:collapse;width:100%;table-layout:fixed}
+  th,td{border:1px solid #333;text-align:center;padding:0}
+  th{background:#e9edf5;font-size:8.5pt;height:.26in;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  td.nm{text-align:left;padding:0 5px;font-weight:700;font-size:11.5pt;overflow:hidden;white-space:nowrap;text-overflow:clip}
+  td.nm i{font-weight:400;font-size:8pt;color:#555}
+  td.n{font-weight:700;font-size:11pt}
+  td.ps{font-weight:700;font-size:11pt}
+  tr.b td{height:{{ row_h }}in}
+  td.inn{position:relative}
+  td.inn svg{position:absolute;inset:0;width:100%;height:100%}
+  .linescore{margin-top:10px}
+  .linescore td,.linescore th{height:.3in;font-size:10.5pt}
+  .linescore td.t{text-align:left;padding:0 6px;font-weight:700}
+  .foot{display:flex;gap:18px;margin-top:8px;font-size:9pt;line-height:1.45}
+  .foot .box{flex:1;border:1px solid #333;padding:5px 8px;min-height:.62in}
+  .foot .box b{display:block;font-size:8.5pt;text-transform:uppercase;letter-spacing:.06em}
+  .key{font-size:8pt;color:#333;margin-top:6px}
+  .out{font-size:9.5pt;margin-top:6px}
+  @media print{
+    body{background:#fff}.bar{display:none}
+    .sheet{box-shadow:none;margin:0;padding:0;width:auto}
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button type="button" onclick="window.print()">🖨 Print this score sheet</button>
+  <a href="{{ url_for('manager.team_home') }}">← Back</a>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="dia" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+    <path d="M50 14 L86 50 L50 86 L14 50 Z" fill="none" stroke="#9aa3b5" stroke-width="2.2"/>
+  </symbol>
+</svg>
+
+<div class="sheet">
+  <div class="top">
+    <div>
+      <div class="lg">Jupiter Senior Softball · {{ ent.division }} Division</div>
+      <h1>{{ ent.team }}</h1>
+    </div>
+    <div class="sub">
+      <b>{{ "vs." if game.is_home else "at" }} {{ game.opponent }}</b> &nbsp;({{ "HOME" if game.is_home else "AWAY" }})<br>
+      {{ game.dow }}{% if game.dow %}, {% endif %}{{ game.date }}{% if game.time %} · {{ game.time }}{% endif %}{% if game.field %} · {{ game.field }}{% endif %}
+    </div>
+  </div>
+  <div class="meta">
+    <span><b>Scorekeeper:</b></span>
+    <span><b>Umpire:</b></span>
+    <span><b>Umpire:</b></span>
+  </div>
+
+  <table>
+    <colgroup>
+      <col style="width:3%"><col style="width:17%"><col style="width:4.6%">
+      {% for i in range(innings) %}<col style="width:7.6%">{% endfor %}
+      {% for i in range(8) %}<col style="width:2.9%">{% endfor %}
+    </colgroup>
+    <thead>
+      <tr><th>#</th><th>PLAYER</th><th>POS</th>
+        {% for i in range(1, innings + 1) %}<th>{{ i }}</th>{% endfor %}
+        <th>AB</th><th>R</th><th>H</th><th>2B</th><th>3B</th><th>HR</th><th>RBI</th><th>BB</th></tr>
+    </thead>
+    <tbody>
+      {% for b in batters %}
+      <tr class="b">
+        <td class="n">{{ loop.index }}</td>
+        <td class="nm">{{ b.name }}{% if b.sub %} <i>(sub)</i>{% endif %}</td>
+        <td class="ps">{{ b.pos }}</td>
+        {% for i in range(innings) %}<td class="inn"><svg><use href="#dia"/></svg></td>{% endfor %}
+        {% for i in range(8) %}<td></td>{% endfor %}
+      </tr>
+      {% endfor %}
+      {% for k in range(blanks) %}
+      <tr class="b">
+        <td class="n">{{ batters|length + loop.index }}</td><td class="nm"></td><td class="ps"></td>
+        {% for i in range(innings) %}<td class="inn"><svg><use href="#dia"/></svg></td>{% endfor %}
+        {% for i in range(8) %}<td></td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if outs %}<div class="out"><b>Not playing:</b> {{ outs|map(attribute='name')|join(', ') }}</div>{% endif %}
+
+  <table class="linescore">
+    <colgroup><col style="width:17%">{% for i in range(innings) %}<col style="width:7.6%">{% endfor %}<col style="width:4.6%"><col style="width:4.6%"><col style="width:4.6%"></colgroup>
+    <thead><tr><th>RUNS BY INNING</th>{% for i in range(1, innings + 1) %}<th>{{ i }}</th>{% endfor %}<th>R</th><th>H</th><th>E</th></tr></thead>
+    <tbody>
+      <tr><td class="t">{{ game.opponent if game.is_home else ent.team }}</td>{% for i in range(innings) %}<td></td>{% endfor %}<td></td><td></td><td></td></tr>
+      <tr><td class="t">{{ ent.team if game.is_home else game.opponent }}</td>{% for i in range(innings) %}<td></td>{% endfor %}<td></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+
+  <div class="foot">
+    <div class="box"><b>Notes</b></div>
+    <div class="box" style="flex:1.3"><b>Scoring key</b>
+      1B 2B 3B HR · BB walk · K strikeout · F fly out (F8) · 6-3 ground out · FC fielder's choice · E error · SAC sacrifice.<br>
+      Draw the path around the diamond; shade it in when the runner scores. Add up each row, then enter the totals on the website after the game.</div>
+  </div>
+</div>
+</body>
+</html>

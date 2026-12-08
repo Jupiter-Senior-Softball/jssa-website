@@ -3636,6 +3636,7 @@ def league_season():
                         order.append(key)
                     bucket[key]["players"].append(
                         {"name": name, "position": g("position", "pos"),
+                         "last": g("player last name"),
                          "is_manager": bool(g("manager"))})
                     if g("manager") and not bucket[key]["manager"]:
                         bucket[key]["manager"] = name
@@ -3645,6 +3646,7 @@ def league_season():
                                    key=lambda p: p["name"].split()[-1].lower())
                     players = [{"name": p["name"], "slug": _slug(p["name"]),
                                 "position": p["position"],
+                                "last": p["last"],
                                 "is_manager": p["is_manager"],
                                 "has_profile": _slug(p["name"]) in profiles}
                                for p in plist]

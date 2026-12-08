@@ -46,6 +46,10 @@ import calendar_feed
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
 
+# Team-manager portal (/manager): lineups and printable score sheets.
+import manager_portal  # noqa: E402
+app.register_blueprint(manager_portal.bp)
+
 
 @app.after_request
 def _revalidate_html(resp):
