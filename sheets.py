@@ -893,6 +893,14 @@ def leaders_page_on():
     return _setting_on(("Leaders Page",), False)
 
 
+def manager_email_check_on():
+    """Whether the manager portal also asks for the manager's email address and
+    checks it against the JSSA Players tab. Driven by the 'Manager Email Check'
+    row on the Website Controls (or Site Settings) tab; defaults to ON. Set it to
+    OFF only as a fallback (sign-in then needs just team + last name)."""
+    return _setting_on(("Manager Email Check",), True)
+
+
 def leaders_show_numbers():
     """Whether the leaders page shows the actual numbers (batting averages, home
     run counts) beside the names. Driven by the 'Leaders Show Numbers' row;

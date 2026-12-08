@@ -1,7 +1,7 @@
 # Manager Portal (draft) — how it works
 
-Managers sign in at **/manager** with their **team** and **last name**, then set
-the lineup for each upcoming game and print a score sheet.
+Managers sign in at **/manager** with their **team**, **last name** and **email
+address**, then set the lineup for each upcoming game and print a score sheet.
 
 ## Who counts as a manager
 The **Players** tab the site already reads. The player with a mark (an **X**, or
@@ -14,6 +14,24 @@ that team. Capitals, spaces and dashes don't matter ("De Luca" = "deluca").
 - **Co-managers:** put an X on more than one player on a team; each can sign in.
 - **Take access away:** remove the X. They're signed out within about a minute.
 - A team with nobody marked doesn't appear on the sign-in list.
+
+## The email check (second lock)
+The last name alone is easy to guess, so sign-in also asks for the manager's
+email. It must match the email on file for that manager in the **JSSA Players**
+tab (the master roster, the same one the rain-cancellation emails use). Another
+manager typing a colleague's name can't get in without that colleague's address.
+
+- The manager's name on the team (the X in the Manager column) is looked up in
+  the master roster by name; "Bob"/"Robert" style differences are matched when
+  there's only one such player. A cell with two addresses accepts either.
+- If a manager has **no email on file** (or the name can't be matched), they
+  can't sign in. Add their email to the JSSA Players tab and it works within a
+  couple of minutes.
+- Nobody's email is ever shown on the site, and a wrong guess doesn't say which
+  part was wrong.
+- **Fallback switch:** add a row **Manager Email Check** = `OFF` on the Website
+  Controls (or Site Settings) tab and sign-in goes back to team + last name only.
+  Set it back to `ON` (or delete the row) to turn the check back on.
 
 ## What managers see
 - Only their own team's upcoming (unplayed, not cancelled) games.
@@ -28,6 +46,13 @@ that team. Capitals, spaces and dashes don't matter ("De Luca" = "deluca").
 - **Earlier games** (with a saved lineup) stay on the page so stats can be
   entered after the game, even once the score is posted.
 - **See my team's stats**: season totals and batting averages so far.
+- **Private links for your players** (at the bottom of My team's stats): one
+  tap creates a private page for each player showing ONLY their own season line
+  and game-by-game log, no sign-in needed. The manager copies each player's link
+  and sends it to them (text or email). Links are long random strings and the
+  pages are kept out of search engines. "Make a new link" replaces one player's
+  link and the old one stops working at once. A player never sees anyone else's
+  numbers. Links are stored in a **Player Links** tab (created automatically).
 
 ## Where lineups are stored
 Two tabs on the private control sheet are created automatically:

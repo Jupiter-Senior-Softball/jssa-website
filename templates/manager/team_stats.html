@@ -21,11 +21,25 @@
   .priv label:last-of-type{border-bottom:none}
   .priv input[type=checkbox]{width:28px;height:28px;flex:none;accent-color:var(--blue)}
   .priv .btn{margin-top:16px;min-height:56px;font-size:1.1rem}
+  .links{margin-top:34px;padding:20px 22px;border:2px solid var(--line);border-radius:14px;background:#fff}
+  .links h2{margin:0 0 6px;padding:0;border:none;font-size:1.3rem}
+  .links p{margin:0 0 14px;color:var(--muted)}
+  .lk{padding:12px 0;border-bottom:1px solid var(--line)}
+  .lk:last-of-type{border-bottom:none}
+  .lk .who{font-family:var(--display);font-weight:700;color:var(--navy);font-size:1.1rem;margin-bottom:8px}
+  .lk .row{display:flex;flex-wrap:wrap;gap:8px}
+  .lk input[type=text]{flex:1 1 260px;min-width:0;min-height:50px;font:inherit;font-size:.95rem;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:#f8faff;color:var(--ink)}
+  .lk button{min-height:50px;padding:0 18px;font:inherit;font-weight:700;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--navy);cursor:pointer}
+  .lk button.copy{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .lk button.new{color:#b3151b}
   .msg{border-radius:12px;padding:14px 18px;margin-bottom:16px;font-weight:600}
   .msg.good{background:#e8f6ee;border:1px solid #bfe3cd;color:#1a7f4b}
   .msg.bad{background:var(--red-tint);border:1px solid #f0c9cb;color:#b3151b}
 </style>
 {% if saved == "ok" %}<div class="msg good" role="status">✓ Saved. The League Leaders list will update within a minute.</div>{% endif %}
+{% if link_msg and link_msg.startswith("made") %}<div class="msg good" role="status">✓ Links are ready below.</div>{% endif %}
+{% if link_msg == "reset" %}<div class="msg good" role="status">✓ New link made. The old one no longer works.</div>{% endif %}
+{% if link_msg == "failed" %}<div class="msg bad" role="alert">Sorry — that could not be done just now. Please try again in a moment.</div>{% endif %}
 {% if saved == "failed" %}<div class="msg bad" role="alert">Sorry — that could not be saved just now. Please try again in a moment.</div>{% endif %}
 {% if rows %}
 <div class="scroll"><table class="st">
@@ -50,6 +64,34 @@
   {% endfor %}
   <button class="btn btn-navy" type="submit">Save</button>
 </form>
+{% endif %}
+
+{% if roster %}
+<section class="links" id="links">
+  <h2>Private links for your players</h2>
+  <p>Each player can have their own private page showing <strong>only their own</strong> stats &mdash; no one else's. Create the links, then send each player <em>only their own</em> link (a text or email works well). Anyone who has a link can see that one player's numbers, so if a link gets passed around, tap <strong>Make a new link</strong> and the old one stops working at once.</p>
+  {% if links %}
+    {% for n in roster %}
+      <div class="lk">
+        <div class="who">{{ n }}</div>
+        {% if links.get(n|lower) %}
+        <div class="row">
+          <input type="text" readonly value="{{ base }}/my-stats/{{ links[n|lower] }}" aria-label="Private link for {{ n }}" onfocus="this.select()">
+          <button type="button" class="copy" onclick="var i=this.parentNode.querySelector('input');i.select();(navigator.clipboard?navigator.clipboard.writeText(i.value):document.execCommand('copy'));this.textContent='Copied ✓';var b=this;setTimeout(function(){b.textContent='Copy link'},2000)">Copy link</button>
+          <form method="post" action="{{ url_for('manager.links_reset') }}" onsubmit="return confirm('Make a new link for {{ n|replace("'", "") }}? Their old link will stop working.')">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="player" value="{{ n }}">
+            <button type="submit" class="new">Make a new link</button>
+          </form>
+        </div>
+        {% else %}<p style="margin:0">No link yet.</p>{% endif %}
+      </div>
+    {% endfor %}
+  {% endif %}
+  <form method="post" action="{{ url_for('manager.links_create') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-navy" type="submit" style="margin-top:12px;min-height:56px;font-size:1.1rem">{{ "Create links for any new players" if links else "Create private links" }}</button>
+  </form>
+</section>
 {% endif %}
 {% endblock %}
 {% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('manager.team_home') }}">← Back to my games</a>{% endblock %}

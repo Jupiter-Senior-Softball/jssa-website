@@ -32,6 +32,13 @@ SEASON = {
 sheets.league_season = lambda: SEASON
 lineups.configured = lambda: True
 
+# The master JSSA Players tab: each manager's email address on file
+sheets.player_directory = lambda: {"players": [
+    {"name": "Al Aces", "email": "al@example.com"}, {"name": "Ed Elm", "email": "ED@Example.com"},
+    {"name": "Gary De Luca", "email": "gary@example.com, gary.work@example.com"},
+    {"name": "Hal Hay", "email": "hal@example.com"}, {"name": "Bob Bat", "email": "bob@example.com"}]}
+EMAIL = {"Aces": "al@example.com", "Elm": "ed@example.com", "de luca": "gary@example.com", "DeLuca": "gary@example.com", "Bat": "bob@example.com"}
+
 store = []
 lineups._read_lineup_rows = lambda: [lineups.LINEUP_HEADERS] + store
 def fake_write(key, team, rows):
@@ -41,8 +48,10 @@ lineups._write_lineup_rows = fake_write
 def fresh():
     return appmod.app.test_client()
 
-def login(c, last="Aces", team="RED|Aces"):
-    return c.post("/manager", data={"last_name": last, "team": team})
+def login(c, last="Aces", team="RED|Aces", email=None):
+    if email is None:
+        email = EMAIL.get(last.strip(), EMAIL.get(last.strip().lower(), "al@example.com"))
+    return c.post("/manager", data={"last_name": last, "team": team, "email": email})
 
 # --- Sign-in: last name + team must match the player marked as manager -------
 c = fresh()
@@ -59,14 +68,50 @@ for bad in (dict(last="Elm"),                       # right name, wrong team
             dict(last="Aces", team=""),             # no team picked
             dict(last="Aces", team="RED|Nope")):
     r = login(c, **bad)
-    assert r.status_code == 200 and "match that last name" in r.get_data(as_text=True), bad
+    assert r.status_code == 200 and "match those details" in r.get_data(as_text=True), bad
     assert c.get("/manager/team").status_code == 302, bad
 # Capitals and spaces don't matter; a two-word last name works with or without the space
 r = login(c, last="  aCES "); assert r.status_code == 302 and r.headers["Location"].endswith("/manager/team")
 c4 = fresh()
 assert login(c4, last="de luca", team="BLUE|Comets").status_code == 302
-assert fresh().post("/manager", data={"last_name": "DeLuca", "team": "BLUE|Comets"}).status_code == 302
+assert fresh().post("/manager", data={"last_name": "DeLuca", "team": "BLUE|Comets", "email": "Gary.Work@example.com"}).status_code == 302
 assert "Comets" in c4.get("/manager/team").get_data(as_text=True)
+
+# --- Second check: the email must be the one on file for THAT manager -----------
+import manager_portal as mp
+mp._misses.clear()
+for bad_email in ("ed@example.com",              # another manager's address (the exact hole this closes)
+                  "wrong@example.com", "", "al@example.org", "al@example"):
+    cx = fresh()
+    r = login(cx, last="Aces", email=bad_email)
+    assert r.status_code == 200 and "match those details" in r.get_data(as_text=True), bad_email
+    assert cx.get("/manager/team").status_code == 302, bad_email
+    mp._misses.clear()
+# Right email but wrong team / not the manager
+assert login(fresh(), last="Aces", team="RED|Bolts", email="al@example.com").status_code == 200
+assert login(fresh(), last="Bat", email="bob@example.com").status_code == 200  # Bob is on the team but not marked manager
+# Capitals and spaces in the email don't matter; a second address in the cell works
+assert login(fresh(), last="Aces", email="  AL@Example.com ").status_code == 302
+assert login(fresh(), last="Elm", team="RED|Bolts", email="ed@example.com").status_code == 302   # on file as ED@Example.com
+assert login(fresh(), last="de luca", team="BLUE|Comets", email="gary.work@example.com").status_code == 302
+# Nobody's email is ever shown back on the page
+assert "al@example.com" not in c.get("/manager/team").get_data(as_text=True)      # (c is signed in as Aces)
+# A manager with no email on file can't get in (fails closed), and neither can a blank guess
+saved_dir = sheets.player_directory
+sheets.player_directory = lambda: {"players": []}
+assert login(fresh(), last="Aces", email="al@example.com").status_code == 200
+assert login(fresh(), last="Aces", email="").status_code == 200
+# ...unless the board switches the check OFF (the fallback): then last name + team is enough again
+sheets.manager_email_check_on = lambda: False
+assert login(fresh(), last="Aces", email="").status_code == 302
+sheets.manager_email_check_on = lambda: True
+sheets.player_directory = saved_dir
+# An email change on the sheet signs an already-signed-in manager out
+cc = fresh(); assert login(cc).status_code == 302 and cc.get("/manager/team").status_code == 200
+sheets.player_directory = lambda: {"players": [{"name": "Al Aces", "email": "new@example.com"}]}
+assert cc.get("/manager/team").status_code == 302
+sheets.player_directory = saved_dir
+mp._misses.clear()
 
 import manager_portal as mp
 mp._misses.clear()          # the wrong guesses above used up this test address's tries

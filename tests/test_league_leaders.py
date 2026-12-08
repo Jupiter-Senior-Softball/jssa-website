@@ -27,6 +27,7 @@ SEASON = {"rosters": {"RED": [
   "teams": {"RED": [], "WHITE": [], "BLUE": []}}
 sheets.league_season = lambda: SEASON
 lineups.configured = lambda: True
+sheets.player_directory = lambda: {"players": [{"name": "Al Aces", "email": "al@example.com"}, {"name": "Ed Elm", "email": "ed@example.com"}]}
 
 def S(g, team, who, *n, div="RED", key=None):      # ab r h 2b 3b hr rbi bb
     opp = g["away"] if g["home"] == team else g["home"]
@@ -111,7 +112,7 @@ sheets.leaders_show_numbers = lambda: True
 mp._misses.clear()
 mc = appmod.app.test_client()
 assert mc.post("/manager/stats/privacy", data={}).status_code == 302            # signed-in only
-assert mc.post("/manager", data={"last_name": "Aces", "team": "RED|Aces"}).status_code == 302
+assert mc.post("/manager", data={"last_name": "Aces", "team": "RED|Aces", "email": "al@example.com"}).status_code == 302
 page = mc.get("/manager/stats").get_data(as_text=True)
 assert "Who shows on the League Leaders page?" in page
 assert 'value="Cal Cox"' in page and 'value="Cal Cox" checked' not in page and 'value="Bob Bat" checked' in page
@@ -126,7 +127,7 @@ assert "Bob Bat" not in html and "Al Aces" in html
 assert "Saved" in mc.get("/manager/stats?privacy=ok").get_data(as_text=True)
 # Bolts' manager can't change Aces' choices
 mp._misses.clear()
-bc = appmod.app.test_client(); assert bc.post("/manager", data={"last_name": "Elm", "team": "RED|Bolts"}).status_code == 302
+bc = appmod.app.test_client(); assert bc.post("/manager", data={"last_name": "Elm", "team": "RED|Bolts", "email": "ed@example.com"}).status_code == 302
 btok = bc.get("/manager/stats").get_data(as_text=True).split('name="csrf" value="')[1].split('"')[0]
 bc.post("/manager/stats/privacy", data={"csrf": btok, "show": ["Ed Elm", "Fred Fox", "Gus Gray"]})
 assert sorted(x[3] for x in hidden_rows if x[2] == "Aces") == ["Bob Bat", "Cal Cox"] and not [x for x in hidden_rows if x[2] == "Bolts"]
