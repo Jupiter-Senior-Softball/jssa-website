@@ -65,6 +65,14 @@ def current_manager():
     s = session.get("mgr")
     if not s:
         return None
+    tok = s.get("tok", "")
+    if tok:
+        # Signed in through a team's private link: the link must still be that
+        # team's current one (so making a new link signs the old one out).
+        if lineups.team_link_token(s.get("team", "")) != tok:
+            return None
+    elif not lineups.open_signin_on():
+        return None            # the general sign-in page has been turned off
     return lineups.find_manager(s.get("last", ""), s.get("div", ""),
                                 s.get("team", ""))
 
@@ -104,6 +112,9 @@ def _inject():
 @bp.route("/", methods=["GET", "POST"])
 @bp.route("", methods=["GET", "POST"])
 def login():
+    if not lineups.open_signin_on():
+        return render_template("manager/login.html", page_title="Manager Sign-In", error=None,
+                               last="", chosen="", teams=[], configured=True, closed=True)
     if request.method == "GET" and current_manager() is not None:
         return redirect(url_for("manager.team_home"))
     error = None
@@ -134,9 +145,46 @@ def login():
                            configured=lineups.configured())
 
 
+@bp.route("/t/<token>", methods=["GET", "POST"])
+def link_login(token):
+    """A team's private sign-in page. The address is the secret; the manager
+    still types their last name."""
+    if _locked():
+        abort(429)
+    owner = lineups.team_link_owner(token)
+    if owner is None:
+        _note_miss()
+        abort(404)
+    div, team = owner["division"], owner["team"]
+    here = url_for("manager.link_login", token=token)
+    if request.method == "GET" and current_manager() is not None \
+            and session["mgr"].get("team") == team:
+        return redirect(url_for("manager.team_home"))
+    error, last = None, ""
+    if request.method == "POST":
+        last = request.form.get("last_name", "")
+        ent = lineups.find_manager(last, div, team)
+        if ent is None:
+            _note_miss()
+            error = ("We couldn't match that last name to the manager of %s. "
+                     "Please check the spelling, or ask the league for help." % team)
+        else:
+            session["mgr"] = {"last": lineups._norm_name(last), "div": ent["division"],
+                              "team": ent["team"], "tok": token}
+            session.permanent = True
+            lineups.log_activity(ent["division"], ent["team"], ent["name"], "Signed in")
+            return redirect(url_for("manager.team_home"))
+    return render_template("manager/login.html", page_title="Manager Sign-In",
+                           error=error, last=last, chosen="", teams=[], configured=True,
+                           fixed_team=team, fixed_div=div, post_url=here)
+
+
 @bp.route("/logout", methods=["POST"])
 def logout():
+    tok = (session.get("mgr") or {}).get("tok", "")
     session.pop("mgr", None)
+    if tok and lineups.team_link_owner(tok):
+        return redirect(url_for("manager.link_login", token=tok))
     return redirect(url_for("manager.login"))
 
 

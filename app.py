@@ -1284,6 +1284,78 @@ def _cancel_day(raw):
     return "today", today
 
 
+def _base_url():
+    return (request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
+            + "://" + request.host)
+
+
+@app.route("/admin/manager-links")
+@login_required
+def admin_manager_links():
+    """Each team's private manager sign-in link: see them, make or replace one,
+    email every manager their own, and turn the general sign-in page off."""
+    try:
+        status, error = lineups.manager_link_status(_base_url()), None
+        open_on = lineups.open_signin_on()
+    except Exception as e:
+        status, error, open_on = [], str(e), True
+    return render_template("admin/manager-links.html", status=status, error=error,
+                           open_on=open_on, result=session.pop("links_result", None),
+                           page_title="Manager Links")
+
+
+@app.route("/admin/manager-links/create", methods=["POST"])
+@login_required
+def admin_manager_links_create():
+    try:
+        n = lineups.ensure_team_links()
+        session["links_result"] = {"msg": "%d new link%s created." % (n, "" if n == 1 else "s")}
+    except Exception as e:
+        session["links_result"] = {"msg": "Something went wrong: %s" % e, "bad": True}
+    return redirect(url_for("admin_manager_links"))
+
+
+@app.route("/admin/manager-links/new", methods=["POST"])
+@login_required
+def admin_manager_links_new():
+    div, team = request.form.get("division", ""), request.form.get("team", "")
+    try:
+        if not any(t["team"] == team and t["division"] == div for t in lineups.manager_teams()):
+            raise ValueError("unknown team")
+        lineups.make_team_link(div, team)
+        session["links_result"] = {"msg": "New link made for %s. The old one no longer works." % team}
+    except Exception as e:
+        session["links_result"] = {"msg": "Something went wrong: %s" % e, "bad": True}
+    return redirect(url_for("admin_manager_links"))
+
+
+@app.route("/admin/manager-links/send", methods=["POST"])
+@login_required
+def admin_manager_links_send():
+    try:
+        r = lineups.send_manager_links(_base_url())
+        bits = ["%d email%s sent." % (r["sent"], "" if r["sent"] == 1 else "s")]
+        if r["note"]: bits.append(r["note"])
+        if r["no_email"]: bits.append("No email on file for: %s." % ", ".join(r["no_email"]))
+        if r["failed"]: bits.append("Couldn't send to: %s." % ", ".join(r["failed"]))
+        session["links_result"] = {"msg": " ".join(bits), "bad": bool(r["no_email"] or r["failed"] or not r["sent"])}
+    except Exception as e:
+        session["links_result"] = {"msg": "Something went wrong: %s" % e, "bad": True}
+    return redirect(url_for("admin_manager_links"))
+
+
+@app.route("/admin/manager-links/open", methods=["POST"])
+@login_required
+def admin_manager_links_open():
+    on = request.form.get("on") == "1"
+    try:
+        lineups.set_open_signin(on)
+        session["links_result"] = {"msg": "The general sign-in page is now %s." % ("ON" if on else "OFF")}
+    except Exception as e:
+        session["links_result"] = {"msg": "Something went wrong: %s" % e, "bad": True}
+    return redirect(url_for("admin_manager_links"))
+
+
 @app.route("/admin/stats-tracker")
 @login_required
 def admin_stats_tracker():
@@ -1308,8 +1380,7 @@ def admin_stats_tracker():
 @app.route("/admin/stats-tracker/remind", methods=["POST"])
 @login_required
 def admin_stats_remind():
-    base = (request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
-            + "://" + request.host)
+    base = _base_url()
     try:
         session["remind_result"] = lineups.send_reminders(base)
     except Exception as e:

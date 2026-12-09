@@ -102,3 +102,10 @@ exactly the layout and rules (ties, qualifying at-bats) the real one will use.
 
 ## Portal activity (who's using it)
 Sign-ins, visits, lineup saves, prints and stats saves are logged to a **Portal Activity** tab (created automatically; columns When, Division, Team, Who, Event, Detail). The Game Stats Tracker shows, for today and the next 7 days, each team's last visit, lineup-saved time and print time. Logging began when this was added; failed sign-in attempts are not logged. If logging ever fails, the manager is not affected.
+
+## Private manager links (each team's own sign-in address)
+Admin dashboard → **Manager Private Links**. Each team with a manager gets a secret sign-in link (`/manager/t/<long random code>`, stored in the **Manager Links** tab, created automatically). The manager opens it and types their last name.
+- **Email the links:** one button creates any missing links and emails each manager *only their own* link (address from the JSSA Players sheet; same sender, "Emails Enabled" switch and test mode as the weather emails). Managers with no email on file are listed.
+- **Turn the general page off:** once everyone has used their link, switch off the original pick-a-team page. Then only private links work, and anyone who signed in the old way is asked to use their link. Switch it back on any time.
+- **Replace a link:** "Make a new link" on a team kills the old one and signs that manager out.
+- **Undo:** turn the general page back on (page above), or revert the pull request.
