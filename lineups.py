@@ -1115,3 +1115,166 @@ def upcoming_status(days=7, today=None):
         out.append({"division": div, "team": team, "manager": t["managers"][0]["name"],
                     "last_seen": max(seen) if seen else "", "games": games})
     return out
+
+
+# ---------------------------------------------------------------------------
+# Private manager links: each team's sign-in page lives at its own secret
+# address, and the manager still types their last name there
+# ---------------------------------------------------------------------------
+MGRLINK_TAB = "Manager Links"
+MGRLINK_HEADERS = ["Key", "Division", "Team", "Token", "Created"]
+_mgrlink_cache = {"data": None, "ts": 0.0}
+_OPEN_KEY = "setting:open-signin"          # row in the same tab: the general page on/off
+
+
+def _mgrlink_key(team):
+    return "mgr:" + str(team).strip().lower()
+
+
+def _mgrlink_rows():
+    now = time.time()
+    with sheets._lock:
+        if _mgrlink_cache["data"] is not None and now - _mgrlink_cache["ts"] < 30:
+            return _mgrlink_cache["data"]
+    try:
+        rows = sheets._control_tab_rows(MGRLINK_TAB, MGRLINK_HEADERS, [])
+    except Exception:
+        return _mgrlink_cache["data"] or []
+    out = []
+    if rows:
+        cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
+        read = sheets._row_reader(cols)
+        for r in rows[1:]:
+            g = read(r)
+            out.append({"key": g("key"), "division": sheets._norm_div(g("division")),
+                        "team": g("team"), "token": g("token")})
+    with sheets._lock:
+        _mgrlink_cache["data"] = out
+        _mgrlink_cache["ts"] = now
+    return out
+
+
+def _mgrlink_changed():
+    with sheets._lock:
+        _mgrlink_cache["ts"] = 0.0
+
+
+def team_link_token(team):
+    """This team's private sign-in token, or ''."""
+    for r in _mgrlink_rows():
+        if r["key"].startswith("mgr:") and _same_team(r["team"], team):
+            return r["token"]
+    return ""
+
+
+def team_link_owner(token):
+    """{division, team} for a sign-in token, or None."""
+    token = str(token or "")
+    if not token:
+        return None
+    for r in _mgrlink_rows():
+        if r["key"].startswith("mgr:") and _same(r["token"], token):
+            return {"division": r["division"], "team": r["team"]}
+    return None
+
+
+def make_team_link(division, team):
+    """Create the team's link, or replace it (the old one stops working at once;
+    anyone signed in through the old one is signed out)."""
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    tok = secrets.token_urlsafe(16)
+    _replace_rows(MGRLINK_TAB, MGRLINK_HEADERS, _mgrlink_key(team), team,
+                  [[_mgrlink_key(team), division, team, tok, stamp]])
+    _mgrlink_changed()
+    return tok
+
+
+def ensure_team_links():
+    """Give every team with a manager a link if it has none. Returns how many were made."""
+    made = 0
+    for t in manager_teams():
+        if not team_link_token(t["team"]):
+            make_team_link(t["division"], t["team"])
+            made += 1
+    return made
+
+
+def open_signin_on():
+    """Whether the general /manager sign-in page (pick a team, type a name)
+    still works. ON until the board turns it off."""
+    for r in _mgrlink_rows():
+        if r["key"] == _OPEN_KEY:
+            return r["token"].strip().lower() != "off"
+    return True
+
+
+def set_open_signin(on):
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    _replace_rows(MGRLINK_TAB, MGRLINK_HEADERS, _OPEN_KEY, "(setting)",
+                  [[_OPEN_KEY, "", "(setting)", "on" if on else "off", stamp]])
+    _mgrlink_changed()
+
+
+def manager_link_status(base_url):
+    """For the board page: [{division, team, manager, email, url}]."""
+    try:
+        exact, loose = sheets._email_lookup()
+    except Exception:
+        exact, loose = {}, {}
+    out = []
+    for t in manager_teams():
+        tok = team_link_token(t["team"])
+        mgr = t["managers"][0]["name"]
+        out.append({"division": t["division"], "team": t["team"], "manager": mgr,
+                    "email": sheets._find_email(mgr, exact, loose),
+                    "url": ("%s/manager/t/%s" % (base_url.rstrip("/"), tok)) if tok else ""})
+    return out
+
+
+def manager_link_message(entry):
+    first = entry["manager"].split()[0] if entry["manager"] else "Coach"
+    subject = "Your private JSSA manager link (%s)" % entry["team"]
+    body = (
+        "Hi %s,\n\n"
+        "Here is your own private link for the JSSA manager page. It opens the sign-in "
+        "for %s only:\n\n"
+        "%s\n\n"
+        "To sign in, just type your last name. Please save the link as a bookmark on your "
+        "phone or computer, because it replaces the general manager link from the first email.\n\n"
+        "Please keep this link to yourself: anyone who has it and knows your last name can "
+        "open your team's lineups and stats. If it ever gets out, tell Tom and he'll make you a new one.\n\n"
+        "Thanks for helping with the test!\n"
+        "— Jupiter Senior Softball Association\n"
+    ) % (first, entry["team"], entry["url"])
+    return subject, body
+
+
+def send_manager_links(base_url):
+    """Make any missing links, then email each manager ONLY their own team's link.
+    Same sender, off-switch and test mode as the other league emails.
+    Returns {'sent', 'no_email': [teams], 'failed': [teams], 'note'}."""
+    out = {"sent": 0, "no_email": [], "failed": [], "note": ""}
+    st = sheets.cancellation_settings()
+    if not st.get("emails_enabled"):
+        out["note"] = 'Emails are switched off in the "Cancellation Settings" tab.'
+        return out
+    if not st.get("sender_url"):
+        out["note"] = 'No sender address is set up yet in the "Cancellation Settings" tab.'
+        return out
+    ensure_team_links()
+    test_to = st.get("test_address", "") if st.get("test_mode") else ""
+    for e in manager_link_status(base_url):
+        if not e["url"]:
+            out["failed"].append(e["team"])
+        elif not e["email"]:
+            out["no_email"].append(e["team"])
+        else:
+            subject, body = manager_link_message(e)
+            res = sheets._post_to_sender(st["sender_url"], subject, body, [e["email"]], test_to)
+            if res.get("sent"):
+                out["sent"] += int(res["sent"])
+            else:
+                out["failed"].append(e["team"])
+    if test_to:
+        out["note"] = "Test mode is on, so everything went to %s instead of the managers." % test_to
+    return out

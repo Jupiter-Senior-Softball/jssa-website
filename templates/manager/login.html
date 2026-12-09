@@ -13,21 +13,24 @@
   .note{background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:12px;padding:16px 18px}
   .help{color:var(--muted);font-size:1rem;margin-top:22px}
 </style>
-{% if not configured %}
+{% if closed %}
+  <div class="note">Managers now sign in through their own <strong>private link</strong>, which was emailed to each manager. Please open that link (check your email for &ldquo;Your private JSSA manager link&rdquo;). If you can't find it, ask the league and we'll send it again.</div>
+{% elif not configured %}
   <div class="note">The manager portal isn't set up yet. Please check back soon.</div>
 {% else %}
   {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
-  <form class="login-form" method="post" action="{{ url_for('manager.login') }}">
-    <label for="team">Your team</label>
+  <form class="login-form" method="post" action="{{ post_url or url_for('manager.login') }}">
+    {% if fixed_team %}<p style="font-family:var(--display);font-weight:800;font-size:1.4rem;color:var(--navy);margin:0 0 20px">{{ fixed_team }} <small style="font-weight:600;color:var(--muted)">· {{ fixed_div }} Division</small></p>
+    {% else %}<label for="team">Your team</label>
     <select id="team" name="team" required>
       <option value="">Choose your team…</option>
       {% for t in teams %}<option value="{{ t.division }}|{{ t.team }}"{% if chosen == t.division ~ '|' ~ t.team %} selected{% endif %}>{{ t.team }} ({{ t.division }})</option>{% endfor %}
-    </select>
+    </select>{% endif %}
     <label for="last_name">Your last name</label>
     <input type="text" id="last_name" name="last_name" value="{{ last }}" autocomplete="family-name" autocapitalize="words" required>
     <button class="btn btn-navy" type="submit">Sign in</button>
   </form>
-  <p class="help">Choose your team, then type your last name. You'll only see your own team's games and roster.</p>
+  <p class="help">{% if fixed_team %}Type your last name.{% else %}Choose your team, then type your last name.{% endif %} You'll only see your own team's games and roster.</p>
 {% endif %}
 {% endblock %}
 {% block footer_btns %}{% endblock %}

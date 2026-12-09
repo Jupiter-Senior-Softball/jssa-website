@@ -1,0 +1,49 @@
+{% extends "page_base.html" %}
+{% block doctitle %}Manager Private Links{% endblock %}
+{% block eyebrow %}Admin{% endblock %}
+{% block sub %}<p class="sub">Each team gets its own secret sign-in link. The manager opens it and types their last name. Email them all in one tap, and switch the general sign-in page off once everyone has theirs.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .msg{border-radius:12px;padding:14px 18px;margin-bottom:16px;font-weight:600;background:#e8f6ee;border:1px solid #bfe3cd;color:#1a7f4b}
+  .msg.bad{background:#fff8e6;border-color:#f3e2b3;color:#7a5b12}
+  .box{border:2px solid var(--line);border-radius:14px;background:#fff;padding:18px 22px;margin:18px 0}
+  .team{border:1px solid var(--line);border-left:8px solid var(--blue);border-radius:14px;background:#fff;padding:14px 18px;margin-bottom:12px}
+  .team h3{margin:0 0 2px;font-family:var(--display);color:var(--navy)}
+  .team input{width:100%;font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:10px;margin:8px 0}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .new{background:none;border:2px solid var(--line);border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;color:var(--navy);cursor:pointer;min-height:44px}
+</style>
+<p><a href="{{ url_for('admin_dashboard') }}">← Back to the dashboard</a></p>
+{% if error %}<div class="msg bad">Couldn't load: {{ error }}</div>{% endif %}
+{% if result %}<div class="msg{% if result.bad %} bad{% endif %}" role="status">{{ result.msg }}</div>{% endif %}
+
+<div class="box">
+  <h2 style="margin:0 0 6px;padding:0;border:none;font-size:1.3rem">Step 1 &mdash; Email every manager their own link</h2>
+  <p>Creates a link for any team that doesn't have one, then emails each manager <em>only their own team's</em> link at the address in the JSSA Players sheet. Uses the same sender and test mode as the weather emails (in test mode all of them go to your test address).</p>
+  <form method="post" action="{{ url_for('admin_manager_links_send') }}" onsubmit="return confirm('Email every manager their private link now?')">
+    <button class="btn btn-navy" type="submit" style="min-height:56px;font-size:1.1rem">✉ Email the links</button></form>
+  <form method="post" action="{{ url_for('admin_manager_links_create') }}" style="margin-top:10px">
+    <button class="new" type="submit">Just create any missing links (no email)</button></form>
+</div>
+
+<div class="box">
+  <h2 style="margin:0 0 6px;padding:0;border:none;font-size:1.3rem">Step 2 &mdash; The general sign-in page is {{ "ON" if open_on else "OFF" }}</h2>
+  <p>{% if open_on %}Anyone can still use the original page (pick a team, type a last name). Once every manager has opened their own link, turn it off &mdash; then <strong>only</strong> private links work, and managers already signed in through the old page will be asked to use their link.{% else %}Only the private links work. Managers who open the old page are told to use their link.{% endif %}</p>
+  <form method="post" action="{{ url_for('admin_manager_links_open') }}" onsubmit="return confirm('{{ 'Turn the general sign-in page OFF?' if open_on else 'Turn the general sign-in page back ON?' }}')">
+    <input type="hidden" name="on" value="{{ '0' if open_on else '1' }}">
+    <button class="new" type="submit">{{ "Turn the general page OFF" if open_on else "Turn the general page back ON" }}</button></form>
+</div>
+
+<h2 style="margin:22px 0 8px;padding:0;border:none;font-size:1.3rem">Each team's link</h2>
+{% for t in status %}
+  <div class="team">
+    <h3>{{ t.team }} <small style="font-weight:600;color:var(--muted)">· {{ t.division }} · {{ t.manager }}{% if not t.email %} · <span style="color:#b3151b">no email on file</span>{% endif %}</small></h3>
+    {% if t.url %}<input type="text" readonly value="{{ t.url }}" aria-label="Private link for {{ t.team }}" onfocus="this.select()">{% else %}<p style="margin:6px 0">No link yet.</p>{% endif %}
+    <form method="post" action="{{ url_for('admin_manager_links_new') }}" onsubmit="return confirm('Make a new link for {{ t.team|replace("'", "") }}? The old one will stop working and the manager will be signed out.')">
+      <input type="hidden" name="division" value="{{ t.division }}"><input type="hidden" name="team" value="{{ t.team }}">
+      <button class="new" type="submit">{{ "Make a new link" if t.url else "Create link" }}</button></form>
+  </div>
+{% else %}<p>No teams with a marked manager were found.</p>{% endfor %}
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('admin_dashboard') }}">← Dashboard</a>{% endblock %}

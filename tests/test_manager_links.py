@@ -1,0 +1,123 @@
+"""Private manager sign-in links: each team's sign-in lives at its own secret
+address and still needs the manager's last name; wrong/unknown links are not
+found; a link only opens its own team; making a new link kills the old one and
+signs that manager out; the board can email each manager ONLY their own link
+(test mode, off-switch, missing email honored); the general sign-in page can be
+turned off. Fake data only."""
+import os, sys, datetime
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.environ["SECRET_KEY"] = "test"
+import sheets, lineups
+import app as appmod
+import manager_portal as mp
+
+today = datetime.datetime.now(sheets._EASTERN).date()
+d = today.strftime("%m/%d/%Y")
+P = lambda *n, mgr=(): [{"name": x, "slug": x, "position": "", "last": x.split(" ", 1)[1], "is_manager": x in mgr} for x in n]
+SEASON = {"rosters": {"RED": [
+    {"team": "Aces", "manager": "Al Aces", "players": P("Al Aces", "Bob Bat", mgr=("Al Aces",))},
+    {"team": "Bolts", "manager": "Ed Elm", "players": P("Ed Elm", "Fred Fox", mgr=("Ed Elm",))},
+    {"team": "Cubs", "manager": "Cy Cox", "players": P("Cy Cox", mgr=("Cy Cox",))}]},
+  "schedule": [{"division": "RED", "date": d, "dow": "", "time": "9:00 AM", "field": "F1", "home": "Aces", "away": "Bolts",
+                "score_home": "", "score_away": "", "status": "Scheduled", "called_off": False}]}
+sheets.league_season = lambda: SEASON
+lineups.configured = lambda: True
+lineups.log_activity = lambda *a, **k: None
+sheets.player_directory = lambda: {"players": [{"name": "Al Aces", "email": "al@example.com"}, {"name": "Ed Elm", "email": "ed@example.com"}]}  # Cy has none
+lineups._read_lineup_rows = lambda: [lineups.LINEUP_HEADERS]
+lineups._read_stat_rows = lambda: [lineups.STAT_HEADERS]
+
+rows = []
+def rs(tab, headers, key, team, new):
+    assert tab == lineups.MGRLINK_TAB
+    rows[:] = [r for r in rows if not (r[0] == key and lineups._same_team(r[2], team))] + [[str(c) for c in r] for r in new]
+lineups._replace_rows = rs
+_orig = sheets._control_tab_rows
+sheets._control_tab_rows = lambda tab, h, dflt: ([lineups.MGRLINK_HEADERS] + rows) if tab == lineups.MGRLINK_TAB else _orig(tab, h, dflt)
+def fresh(): lineups._mgrlink_cache["ts"] = 0.0
+
+def check(label, ok):
+    print(("PASS " if ok else "FAIL ") + label)
+    if not ok: sys.exit(1)
+
+# --- Creating links -------------------------------------------------------------
+check("no links yet", lineups.team_link_token("Aces") == "")
+n = lineups.ensure_team_links(); fresh()
+toks = {r[2]: r[3] for r in rows}
+check("one long random link per team with a manager", n == 3 and len(set(toks.values())) == 3 and all(len(t) >= 20 for t in toks.values()))
+check("running it again changes nothing", lineups.ensure_team_links() == 0 and {r[2]: r[3] for r in rows} == toks)
+
+# --- Signing in through a link --------------------------------------------------
+mp._misses.clear()
+c = appmod.app.test_client()
+page = c.get("/manager/t/" + toks["Aces"]).get_data(as_text=True)
+check("link page is that team's sign-in: team shown, no team picker, only a last name", "Aces" in page and 'name="team"' not in page and 'name="last_name"' in page)
+check("page has no menu or board link", "Board Portal" not in page and 'class="menubar"' not in page)
+check("unknown link is not found", c.get("/manager/t/nope-nope-nope-nope").status_code == 404)
+r = c.post("/manager/t/" + toks["Aces"], data={"last_name": "Elm"})
+check("another team's manager name is refused at this link", r.status_code == 200 and "couldn&#39;t match" in r.get_data(as_text=True).replace("couldn't", "couldn&#39;t") and c.get("/manager/team").status_code == 302)
+r = c.post("/manager/t/" + toks["Aces"], data={"last_name": " aces "})
+check("right link + right name signs in", r.status_code == 302 and "Aces" in c.get("/manager/team").get_data(as_text=True))
+check("revisiting the link while signed in goes straight to their games", c.get("/manager/t/" + toks["Aces"]).status_code == 302)
+c2 = appmod.app.test_client()
+check("a link can't be used with the name of a manager on another team", c2.post("/manager/t/" + toks["Bolts"], data={"last_name": "Aces"}).status_code == 200 and c2.get("/manager/team").status_code == 302)
+check("sign-out comes back to their own link page", c.post("/manager/logout").headers["Location"].endswith("/manager/t/" + toks["Aces"]))
+
+# --- Replacing a link signs the old session out ---------------------------------
+c.post("/manager/t/" + toks["Aces"], data={"last_name": "Aces"})
+check("signed in", c.get("/manager/team").status_code == 200)
+new = lineups.make_team_link("RED", "Aces"); fresh()
+check("new link differs; old link is dead", new != toks["Aces"] and c2.get("/manager/t/" + toks["Aces"]).status_code == 404)
+check("the manager who used the old link is signed out", c.get("/manager/team").status_code == 302)
+toks["Aces"] = new
+check("new link works", appmod.app.test_client().post("/manager/t/" + new, data={"last_name": "Aces"}).status_code == 302)
+
+# --- General sign-in page on/off -------------------------------------------------
+check("general page is ON by default", lineups.open_signin_on() and 'name="team"' in appmod.app.test_client().get("/manager").get_data(as_text=True))
+legacy = appmod.app.test_client(); legacy.post("/manager", data={"last_name": "Elm", "team": "RED|Bolts"})
+check("general sign-in works while ON", legacy.get("/manager/team").status_code == 200)
+lineups.set_open_signin(False); fresh()
+g = appmod.app.test_client()
+page = g.get("/manager").get_data(as_text=True)
+check("OFF: general page just points to the private link", 'name="team"' not in page and "private link" in page)
+check("OFF: posting to the general page signs nobody in", g.post("/manager", data={"last_name": "Elm", "team": "RED|Bolts"}).status_code == 200 and g.get("/manager/team").status_code == 302)
+check("OFF: someone who signed in the old way is asked to use their link", legacy.get("/manager/team").status_code == 302)
+linked = appmod.app.test_client(); linked.post("/manager/t/" + toks["Bolts"], data={"last_name": "Elm"})
+check("OFF: private links still work", linked.get("/manager/team").status_code == 200)
+lineups.set_open_signin(True); fresh()
+check("back ON again", lineups.open_signin_on())
+
+# --- Emailing the links ----------------------------------------------------------
+sent = []
+sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": True, "test_mode": False, "test_address": ""}
+sheets._post_to_sender = lambda url, subject, body, rec, test_to="", **k: (sent.append((rec, test_to, subject, body)) or {"ok": True, "sent": len(rec)})
+res = lineups.send_manager_links("https://example.org/")
+by = {x[0][0]: x for x in sent}
+check("two managers emailed, the one with no address is reported", res["sent"] == 2 and res["no_email"] == ["Cubs"] and not res["failed"])
+check("each email has ONLY that team's link", "/manager/t/" + toks["Aces"] in by["al@example.com"][3] and toks["Bolts"] not in by["al@example.com"][3]
+      and "/manager/t/" + toks["Bolts"] in by["ed@example.com"][3] and toks["Cubs"] not in by["ed@example.com"][3] + by["al@example.com"][3])
+check("email says to type the last name and keep it private", "last name" in by["al@example.com"][3] and "keep this link to yourself" in by["al@example.com"][3] and "https://example.org/manager/t/" in by["al@example.com"][3])
+sent.clear(); sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": True, "test_mode": True, "test_address": "tom@example.com"}
+lineups.send_manager_links("https://example.org")
+check("test mode sends everything to the test address", sent and all(x[1] == "tom@example.com" for x in sent))
+sent.clear(); sheets.cancellation_settings = lambda: {"sender_url": "", "emails_enabled": True}
+check("no sender -> nothing sent", lineups.send_manager_links("x")["sent"] == 0 and not sent)
+sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": False}
+check("emails off -> nothing sent", lineups.send_manager_links("x")["sent"] == 0 and not sent)
+
+# --- Admin page ------------------------------------------------------------------
+ac = appmod.app.test_client()
+check("admin-only", ac.get("/admin/manager-links").status_code == 302 and ac.post("/admin/manager-links/send").status_code == 302 and ac.post("/admin/manager-links/open", data={"on": "0"}).status_code == 302)
+with ac.session_transaction() as s: s["admin"] = True
+html = ac.get("/admin/manager-links").get_data(as_text=True)
+check("admin page lists each team's link and the email buttons", "/manager/t/" + toks["Bolts"] in html and "Email the links" in html and "no email on file" in html and "general sign-in page is ON" in html)
+ac.post("/admin/manager-links/open", data={"on": "0"}); fresh()
+check("admin can turn the general page off", not lineups.open_signin_on())
+ac.post("/admin/manager-links/open", data={"on": "1"}); fresh()
+r = ac.post("/admin/manager-links/new", data={"division": "RED", "team": "Bolts"}); fresh()
+check("admin can replace one team's link", lineups.team_link_token("Bolts") != toks["Bolts"])
+ac.post("/admin/manager-links/new", data={"division": "RED", "team": "Nope"})
+check("unknown team is refused", not any(r[2] == "Nope" for r in rows))
+sheets.get_portal_links = lambda: []; sheets.is_configured = lambda: True; sheets.list_notices = lambda: []
+check("dashboard links to it", "/admin/manager-links" in ac.get("/admin").get_data(as_text=True))
+print("ALL PASSED")
