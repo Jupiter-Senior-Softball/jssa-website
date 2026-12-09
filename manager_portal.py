@@ -94,7 +94,10 @@ def _csrf_ok():
 
 @bp.app_context_processor
 def _inject():
-    return {"csrf_token": _csrf_token}
+    # Manager, scorekeeper and player pages are a separate area: no site menu,
+    # no Board Portal link, nothing that leads into the rest of the website.
+    return {"csrf_token": _csrf_token,
+            "bare": (request.blueprint or "") in ("manager", "scorer", "player")}
 
 
 # ---------------------------------------------------------------------------
