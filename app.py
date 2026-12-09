@@ -1295,7 +1295,12 @@ def admin_stats_tracker():
         error = None
     except Exception as e:
         tracker, targets, error = [], [], str(e)
+    try:
+        upcoming = lineups.upcoming_status()
+    except Exception:
+        upcoming = []
     return render_template("admin/stats-tracker.html", tracker=tracker, targets=targets,
+                           upcoming=upcoming, pw=lineups.pretty_when,
                            error=error, result=session.pop("remind_result", None),
                            page_title="Game Stats Tracker")
 

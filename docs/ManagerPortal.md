@@ -114,3 +114,6 @@ exactly the layout and rules (ties, qualifying at-bats) the real one will use.
 - **Game Stats Tracker** (Admin dashboard → Fall and Winter League Management): lists each team's games from the last two weeks as *Stats in*, *Stats missing* or *Portal not used*.
 - **Reminder emails.** The tracker's "Email these reminders" button emails only managers who set a lineup but haven't entered stats, listing just their own games. It uses the same sender, "Emails Enabled" switch and test mode as the weather emails. Nothing is sent unless you press the button. (Sending automatically every morning would need a scheduled job on Render — not set up.)
 - **Undo:** none of this changes existing data. Reverting the pull request removes the features; the extra sheet tab can stay or be deleted.
+
+## Portal activity (who's using it)
+Sign-ins, visits, lineup saves, prints and stats saves are logged to a **Portal Activity** tab (created automatically; columns When, Division, Team, Who, Event, Detail). The Game Stats Tracker shows, for today and the next 7 days, each team's last visit, lineup-saved time and print time. Logging began when this was added; failed sign-in attempts are not logged. If logging ever fails, the manager is not affected.

@@ -27,6 +27,20 @@
   </div>
 {% endif %}
 
+<h2 style="margin:22px 0 6px;padding:0;border:none;font-size:1.3rem">Upcoming games: who's using the portal</h2>
+<p class="who">Covers today and the next 7 days. Sign-in and print tracking began when this page was added, so earlier activity isn't shown.</p>
+{% for u in upcoming %}
+  <div class="team">
+    <h3>{{ u.team }} <small style="font-weight:600;color:var(--muted)">· {{ u.division }} · {{ u.manager }}</small></h3>
+    <p class="who">Last seen in the portal: {% if u.last_seen %}<strong>{{ pw(u.last_seen) }}</strong>{% else %}<strong style="color:#b3151b">not yet</strong>{% endif %}</p>
+    {% for g in u.games %}
+      <div class="g"><span>{{ g.label }}</span><span>
+        <span class="s {{ 'stats' if g.lineup_at else 'none' }}">{{ ("Lineup saved " ~ pw(g.lineup_at)) if g.lineup_at else "No lineup yet" }}</span>
+        <span class="s {{ 'stats' if g.printed_at else 'none' }}">{{ ("Printed " ~ pw(g.printed_at)) if g.printed_at else "Not printed" }}</span></span></div>
+    {% else %}<p style="margin:0;color:var(--muted)">No games in the next 7 days.</p>{% endfor %}
+  </div>
+{% endfor %}
+
 <div class="remind">
   <h2 style="margin:0 0 6px;padding:0;border:none;font-size:1.3rem">Send reminders</h2>
   {% if targets %}
@@ -41,6 +55,7 @@
   {% endif %}
 </div>
 
+<h2 style="margin:22px 0 6px;padding:0;border:none;font-size:1.3rem">Past games: stats</h2>
 {% for t in tracker %}
   <div class="team">
     <h3>{{ t.team }} <small style="font-weight:600;color:var(--muted)">· {{ t.division }}</small></h3>
