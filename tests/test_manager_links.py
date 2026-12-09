@@ -96,7 +96,11 @@ by = {x[0][0]: x for x in sent}
 check("two managers emailed, the one with no address is reported", res["sent"] == 2 and res["no_email"] == ["Cubs"] and not res["failed"])
 check("each email has ONLY that team's link", "/manager/t/" + toks["Aces"] in by["al@example.com"][3] and toks["Bolts"] not in by["al@example.com"][3]
       and "/manager/t/" + toks["Bolts"] in by["ed@example.com"][3] and toks["Cubs"] not in by["ed@example.com"][3] + by["al@example.com"][3])
-check("email says to type the last name and keep it private", "last name" in by["al@example.com"][3] and "keep this link to yourself" in by["al@example.com"][3] and "https://example.org/manager/t/" in by["al@example.com"][3])
+check("email has the short steps and the guide link", "HOW IT WORKS" in by["al@example.com"][3] and "Set lineup" in by["al@example.com"][3] and "https://example.org/manager/guide" in by["al@example.com"][3])
+check("the guide opens without signing in and covers each step", all(x in appmod.app.test_client().get("/manager/guide").get_data(as_text=True) for x in ("Sign in", "Set your lineup", "Print the score sheet", "Enter the numbers".replace("Enter the numbers","enter the numbers"), "scorekeeper link", "in control")))
+check("the guide shows no menu or board link", all(x not in appmod.app.test_client().get("/manager/guide").get_data(as_text=True) for x in ("Board Portal", 'class="menubar"')))
+check("sign-in pages and the games list link to the guide", "/manager/guide" in appmod.app.test_client().get("/manager/t/" + toks["Aces"]).get_data(as_text=True))
+check("email says to type the last name and keep it private", "last name" in by["al@example.com"][3] and "keep it to yourself" in by["al@example.com"][3] and "https://example.org/manager/t/" in by["al@example.com"][3])
 sent.clear(); sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": True, "test_mode": True, "test_address": "tom@example.com"}
 lineups.send_manager_links("https://example.org")
 check("test mode sends everything to the test address", sent and all(x[1] == "tom@example.com" for x in sent))

@@ -179,6 +179,13 @@ def link_login(token):
                            fixed_team=team, fixed_div=div, post_url=here)
 
 
+@bp.route("/guide")
+def guide():
+    """The how-to for managers. Open to anyone with the address (it shows no
+    team information), so the link in the welcome email works before sign-in."""
+    return render_template("manager/guide.html", page_title="Manager Guide")
+
+
 @bp.route("/logout", methods=["POST"])
 def logout():
     tok = (session.get("mgr") or {}).get("tok", "")
