@@ -31,6 +31,7 @@
     <button class="btn btn-navy" type="submit">Sign in</button>
   </form>
   <p class="help">{% if fixed_team %}Type your last name.{% else %}Choose your team, then type your last name.{% endif %} You'll only see your own team's games and roster.</p>
+  <p class="help"><a href="{{ url_for('manager.guide') }}" style="font-weight:700">New here? See how the manager page works →</a></p>
 {% endif %}
 {% endblock %}
 {% block footer_btns %}{% endblock %}

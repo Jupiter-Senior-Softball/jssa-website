@@ -1239,13 +1239,20 @@ def manager_link_message(entry):
         "Here is your own private link for the JSSA manager page. It opens the sign-in "
         "for %s only:\n\n"
         "%s\n\n"
-        "To sign in, just type your last name. Please save the link as a bookmark on your "
-        "phone or computer, because it replaces the general manager link from the first email.\n\n"
-        "Please keep this link to yourself: anyone who has it and knows your last name can "
-        "open your team's lineups and stats. If it ever gets out, tell Tom and he'll make you a new one.\n\n"
+        "HOW IT WORKS (the short version)\n"
+        "  1. Open your link and type your last name. Save the link as a bookmark.\n"
+        "  2. Before a game: tap \"Set lineup\", choose who's playing, positions and batting order, and Save.\n"
+        "  3. Tap \"Print score sheet\" to print the lineup and keep score on it.\n"
+        "  4. After the game: tap \"Enter game stats\" and type in the numbers from the sheet. "
+        "(Short on time? Just fill in AB and H.) A spouse or player can do this for you with a "
+        "scorekeeper link, which you make on your \"Team Stats\" page.\n\n"
+        "Step-by-step instructions with all the details: %s/manager/guide\n\n"
+        "This link replaces the general manager link from the first email. Please keep it to "
+        "yourself: anyone who has it and knows your last name can open your team's lineups and "
+        "stats. If it ever gets out, tell Tom and he'll make you a new one.\n\n"
         "Thanks for helping with the test!\n"
         "— Jupiter Senior Softball Association\n"
-    ) % (first, entry["team"], entry["url"])
+    ) % (first, entry["team"], entry["url"], entry["url"].split("/manager/t/")[0])
     return subject, body
 
 

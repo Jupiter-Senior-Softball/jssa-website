@@ -56,7 +56,8 @@
 {% endfor %}
 {% endif %}
 
-<p style="margin-top:24px"><a class="btn btn-ghost" href="{{ url_for('manager.team_stats') }}">📊 See my team's stats</a></p>
+<p style="margin-top:24px"><a class="btn btn-ghost" href="{{ url_for('manager.team_stats') }}">📊 See my team's stats</a>
+  <a class="btn btn-ghost" href="{{ url_for('manager.guide') }}">❓ How does this work?</a></p>
 <form class="signout" method="post" action="{{ url_for('manager.logout') }}"><button type="submit">Sign out</button></form>
 {% endblock %}
 {% block footer_btns %}{% endblock %}

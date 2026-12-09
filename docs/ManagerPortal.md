@@ -109,3 +109,6 @@ Admin dashboard → **Manager Private Links**. Each team with a manager gets a s
 - **Turn the general page off:** once everyone has used their link, switch off the original pick-a-team page. Then only private links work, and anyone who signed in the old way is asked to use their link. Switch it back on any time.
 - **Replace a link:** "Make a new link" on a team kills the old one and signs that manager out.
 - **Undo:** turn the general page back on (page above), or revert the pull request.
+
+## Manager guide
+`/manager/guide` is a plain-language, six-step how-to (sign in, set lineup, print, enter stats, team stats and privacy, share links / scorekeeper). It needs no sign-in and shows no team information. It's linked from the link email (which also carries a four-step summary), the sign-in page and the games list. To change the wording, edit `templates/manager/guide.html`.
