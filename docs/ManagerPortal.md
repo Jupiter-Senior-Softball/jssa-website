@@ -15,23 +15,8 @@ that team. Capitals, spaces and dashes don't matter ("De Luca" = "deluca").
 - **Take access away:** remove the X. They're signed out within about a minute.
 - A team with nobody marked doesn't appear on the sign-in list.
 
-## The email check (second lock)
-The last name alone is easy to guess, so sign-in also asks for the manager's
-email. It must match the email on file for that manager in the **JSSA Players**
-tab (the master roster, the same one the rain-cancellation emails use). Another
-manager typing a colleague's name can't get in without that colleague's address.
-
-- The manager's name on the team (the X in the Manager column) is looked up in
-  the master roster by name; "Bob"/"Robert" style differences are matched when
-  there's only one such player. A cell with two addresses accepts either.
-- If a manager has **no email on file** (or the name can't be matched), they
-  can't sign in. Add their email to the JSSA Players tab and it works within a
-  couple of minutes.
-- Nobody's email is ever shown on the site, and a wrong guess doesn't say which
-  part was wrong.
-- **Fallback switch:** add a row **Manager Email Check** = `OFF` on the Website
-  Controls (or Site Settings) tab and sign-in goes back to team + last name only.
-  Set it back to `ON` (or delete the row) to turn the check back on.
+## Sign-in is the honor system (no email check)
+Sign-in is just **team + last name**, matched to the player with an X in the Manager column. There is no email or password: managers all know each other's addresses, so an email check added little, and this is a friendly league. (An email check was tried briefly and removed.) Each manager sees only their own team's pages, and can't open the board area.
 
 ## What managers see
 - Only their own team's upcoming (unplayed, not cancelled) games.

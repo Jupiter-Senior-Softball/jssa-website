@@ -1,7 +1,7 @@
 """
 Manager portal — pages
 ----------------------
-    /manager                    sign in (team + last name + email)
+    /manager                    sign in (team + last name)
     /manager/team               the manager's own team: upcoming games
     /manager/game/<id>          set the lineup for one game
     /manager/game/<id>/print    printable lineup + score sheet
@@ -10,10 +10,10 @@ Manager portal — pages
                                 the public League Leaders page, and each player's
                                 private link to their own stats
 
-A manager signs in with their team, last name and email address. The name has to
-match the player marked as manager (an X in the Manager column) on the Players
-tab, and the email has to match the one on file for that player in the JSSA
-Players tab, so there is nothing separate to maintain. A manager only ever sees that ONE team.
+A manager signs in with their team and last name. The name has to match the
+player marked as manager (an X in the Manager column) on the Players tab, so
+there is nothing separate to maintain. It runs on the honor system: no password
+or email. A manager only ever sees that ONE team.
 The sign-in is checked again on every page, so taking the X off someone locks
 them out within about a minute.
 """
@@ -66,7 +66,7 @@ def current_manager():
     if not s:
         return None
     return lineups.find_manager(s.get("last", ""), s.get("div", ""),
-                                s.get("team", ""), s.get("email", ""))
+                                s.get("team", ""))
 
 
 def manager_required(view):
@@ -105,32 +105,29 @@ def login():
         return redirect(url_for("manager.team_home"))
     error = None
     last = ""
-    email = ""
     chosen = ""
     teams = lineups.manager_teams() if lineups.configured() else []
     if request.method == "POST":
         last = request.form.get("last_name", "")
-        email = request.form.get("email", "")
         chosen = request.form.get("team", "")
         div, _, team = chosen.partition("|")
         if _locked():
             error = "Too many tries. Please wait about 15 minutes and try again."
         else:
-            ent = lineups.find_manager(last, div, team, email) if team else None
+            ent = lineups.find_manager(last, div, team) if team else None
             if ent is None:
                 _note_miss()
                 error = ("We couldn't match those details to the manager of that "
-                         "team. Please check your team, last name and email "
-                         "address, or ask the league for help.")
+                         "team. Please check your team, last name, "
+                         "or ask the league for help.")
             else:
                 session["mgr"] = {"last": lineups._norm_name(last),
-                                  "email": email.strip().lower(),
                                   "div": ent["division"], "team": ent["team"]}
                 session.permanent = True      # stay signed in on their phone
                 lineups.log_activity(ent["division"], ent["team"], ent["name"], "Signed in")
                 return redirect(url_for("manager.team_home"))
     return render_template("manager/login.html", page_title="Manager Sign-In",
-                           error=error, last=last, email=email, chosen=chosen, teams=teams,
+                           error=error, last=last, chosen=chosen, teams=teams,
                            configured=lineups.configured())
 
 

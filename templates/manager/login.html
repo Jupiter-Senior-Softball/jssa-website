@@ -25,11 +25,9 @@
     </select>
     <label for="last_name">Your last name</label>
     <input type="text" id="last_name" name="last_name" value="{{ last }}" autocomplete="family-name" autocapitalize="words" required>
-    <label for="email">Your email address</label>
-    <input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" autocapitalize="none" required>
     <button class="btn btn-navy" type="submit">Sign in</button>
   </form>
-  <p class="help">Choose your team, then type your last name and the email address the league has on file for you. You'll only see your own team's games and roster.</p>
+  <p class="help">Choose your team, then type your last name. You'll only see your own team's games and roster.</p>
 {% endif %}
 {% endblock %}
 {% block footer_btns %}<a class="btn btn-navy" href="/">← Home</a>{% endblock %}

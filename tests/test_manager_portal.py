@@ -48,10 +48,8 @@ lineups._write_lineup_rows = fake_write
 def fresh():
     return appmod.app.test_client()
 
-def login(c, last="Aces", team="RED|Aces", email=None):
-    if email is None:
-        email = EMAIL.get(last.strip(), EMAIL.get(last.strip().lower(), "al@example.com"))
-    return c.post("/manager", data={"last_name": last, "team": team, "email": email})
+def login(c, last="Aces", team="RED|Aces"):
+    return c.post("/manager", data={"last_name": last, "team": team})
 
 # --- Sign-in: last name + team must match the player marked as manager -------
 c = fresh()
@@ -74,43 +72,18 @@ for bad in (dict(last="Elm"),                       # right name, wrong team
 r = login(c, last="  aCES "); assert r.status_code == 302 and r.headers["Location"].endswith("/manager/team")
 c4 = fresh()
 assert login(c4, last="de luca", team="BLUE|Comets").status_code == 302
-assert fresh().post("/manager", data={"last_name": "DeLuca", "team": "BLUE|Comets", "email": "Gary.Work@example.com"}).status_code == 302
+assert fresh().post("/manager", data={"last_name": "DeLuca", "team": "BLUE|Comets"}).status_code == 302
 assert "Comets" in c4.get("/manager/team").get_data(as_text=True)
 
-# --- Second check: the email must be the one on file for THAT manager -----------
+# --- Honor system: no email asked, none needed ---------------------------------
 import manager_portal as mp
 mp._misses.clear()
-for bad_email in ("ed@example.com",              # another manager's address (the exact hole this closes)
-                  "wrong@example.com", "", "al@example.org", "al@example"):
-    cx = fresh()
-    r = login(cx, last="Aces", email=bad_email)
-    assert r.status_code == 200 and "match those details" in r.get_data(as_text=True), bad_email
-    assert cx.get("/manager/team").status_code == 302, bad_email
-    mp._misses.clear()
-# Right email but wrong team / not the manager
-assert login(fresh(), last="Aces", team="RED|Bolts", email="al@example.com").status_code == 200
-assert login(fresh(), last="Bat", email="bob@example.com").status_code == 200  # Bob is on the team but not marked manager
-# Capitals and spaces in the email don't matter; a second address in the cell works
-assert login(fresh(), last="Aces", email="  AL@Example.com ").status_code == 302
-assert login(fresh(), last="Elm", team="RED|Bolts", email="ed@example.com").status_code == 302   # on file as ED@Example.com
-assert login(fresh(), last="de luca", team="BLUE|Comets", email="gary.work@example.com").status_code == 302
-# Nobody's email is ever shown back on the page
-assert "al@example.com" not in c.get("/manager/team").get_data(as_text=True)      # (c is signed in as Aces)
-# A manager with no email on file can't get in (fails closed), and neither can a blank guess
-saved_dir = sheets.player_directory
-sheets.player_directory = lambda: {"players": []}
-assert login(fresh(), last="Aces", email="al@example.com").status_code == 200
-assert login(fresh(), last="Aces", email="").status_code == 200
-# ...unless the board switches the check OFF (the fallback): then last name + team is enough again
-sheets.manager_email_check_on = lambda: False
-assert login(fresh(), last="Aces", email="").status_code == 302
-sheets.manager_email_check_on = lambda: True
-sheets.player_directory = saved_dir
-# An email change on the sheet signs an already-signed-in manager out
-cc = fresh(); assert login(cc).status_code == 302 and cc.get("/manager/team").status_code == 200
-sheets.player_directory = lambda: {"players": [{"name": "Al Aces", "email": "new@example.com"}]}
-assert cc.get("/manager/team").status_code == 302
-sheets.player_directory = saved_dir
+assert 'name="email"' not in page and "email" not in page.lower().split("<form")[1].split("</form>")[0]
+assert fresh().post("/manager", data={"last_name": "Aces", "team": "RED|Aces"}).status_code == 302   # no email field at all
+sheets.player_directory = lambda: {"players": []}          # nothing on file anywhere: still fine
+assert login(fresh(), last="Aces").status_code == 302
+assert login(fresh(), last="Elm", team="RED|Bolts").status_code == 302
+assert login(fresh(), last="Aces", team="RED|Bolts").status_code == 200   # still must be THAT team's manager
 mp._misses.clear()
 
 import manager_portal as mp

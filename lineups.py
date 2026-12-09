@@ -176,35 +176,10 @@ def manager_teams():
     return out
 
 
-def _email_ok(manager_name, email):
-    """True when `email` is one of the addresses on file for this manager in the
-    JSSA Players tab (the master roster). Fails closed: no email typed, no
-    address on file, or no match all mean False. When the board has switched the
-    'Manager Email Check' setting OFF, this is skipped."""
-    try:
-        if not sheets.manager_email_check_on():
-            return True
-    except Exception:
-        pass
-    typed = str(email or "").strip().lower()
-    if not typed:
-        return False
-    try:
-        exact, loose = sheets._email_lookup()
-        on_file = sheets._find_email(manager_name, exact, loose)
-    except Exception:
-        return False
-    ok = False
-    for addr in re.split(r"[,;\s]+", on_file.lower()):
-        if addr and _same(addr, typed):
-            ok = True
-    return ok
-
-
-def find_manager(last_name, division, team, email=""):
+def find_manager(last_name, division, team):
     """{division, team, name} when this last name belongs to a player marked as
-    manager on that team AND the email matches the one on file for that manager
-    in the JSSA Players tab, else None. Reads the live (briefly cached) rosters,
+    manager on that team, else None (the honor system: no password or email).
+    Reads the live (briefly cached) rosters,
     so taking the X off someone locks them out within a minute or so."""
     want = _norm_name(last_name)
     if not want:
@@ -215,8 +190,7 @@ def find_manager(last_name, division, team, email=""):
             continue
         for m in t["managers"]:
             # Check every manager (no early exit) so timing gives nothing away.
-            if (_same(_norm_name(m["last"]), want) & _email_ok(m["name"], email)
-                    and found is None):
+            if _same(_norm_name(m["last"]), want) and found is None:
                 found = {"division": t["division"], "team": t["team"],
                          "name": m["name"]}
     return found
