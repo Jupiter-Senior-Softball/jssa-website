@@ -19,7 +19,7 @@
     <div class="vs">{{ "vs." if g.is_home else "at" }} <strong>{{ g.opponent }}</strong></div>
     {% if g.stats_in %}<span class="status ok">✓ Stats saved · {{ g.stats_in }} players</span>
     {% else %}<span class="status todo">Stats not entered yet</span>{% endif %}
-    <div><a class="btn btn-navy" href="{{ url_for('scorer.stats', token=token, gtoken=g.token) }}">{{ "Edit game stats" if g.stats_in else "Enter game stats" }}</a></div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px"><a class="btn btn-ghost" href="{{ url_for('scorer.score_page', token=token, gtoken=g.token) }}">📱 Score live</a> <a class="btn btn-navy" href="{{ url_for('scorer.stats', token=token, gtoken=g.token) }}">{{ "Edit game stats" if g.stats_in else "Enter game stats" }}</a></div>
   </div>
 {% else %}
   <p class="none">No finished games are ready for stats yet. They show up here once your manager has set the lineup and the game has been played.</p>

@@ -1,0 +1,179 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ ent.team }} · {{ ent.division }} Division{% endblock %}
+{% block sub %}<p class="sub">{{ game.dow }}{% if game.dow %}, {% endif %}{{ game.date }}{% if game.time %} · {{ game.time }}{% endif %} — {{ "vs." if game.is_home else "at" }} <strong>{{ game.opponent }}</strong></p>{% endblock %}
+{% block body %}
+<meta name="robots" content="noindex, nofollow">
+<style>
+  html{font-size:112.5%}
+  .page-main{max-width:760px}
+  .status{border-radius:12px;padding:12px 16px;margin-bottom:14px;font-weight:700;background:#e8f6ee;color:#1a7f4b;border:1px solid #bfe3cd}
+  .status.wait{background:#fff8e6;color:#7a5b12;border-color:#f3e2b3}
+  .status.bad{background:var(--red-tint);color:#b3151b;border-color:#f0c9cb}
+  .tot{display:flex;flex-wrap:wrap;gap:6px 22px;background:var(--navy);color:#fff;border-radius:12px;padding:12px 18px;margin-bottom:14px;font-family:var(--display);font-weight:700}
+  .tot b{font-size:1.3rem;margin-left:4px}
+  .up{border:3px solid var(--blue);border-radius:16px;background:#fff;padding:16px 18px;margin-bottom:14px}
+  .up small{display:block;color:var(--muted);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .up .who{font-family:var(--display);font-weight:800;font-size:1.9rem;color:var(--navy);line-height:1.15}
+  .up .who em{font-style:normal;font-size:1rem;color:var(--muted);margin-left:8px}
+  .up .nx{color:var(--muted);margin-top:4px}
+  .rbi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  .rbi span{font-weight:700;color:var(--navy);margin-right:4px}
+  .chip{min-width:52px;min-height:52px;border:2px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-weight:800;font-size:1.2rem;color:var(--navy)}
+  .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .plays{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+  .play{min-height:76px;border:0;border-radius:14px;font:inherit;font-weight:800;font-size:1.25rem;color:#fff;background:var(--blue)}
+  .play.hit{background:#1a7f4b}.play.out{background:#55607a}.play.bb{background:#c9821a}
+  .play small{display:block;font-weight:600;font-size:.8rem;opacity:.9}
+  .row2{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+  .row2 button,.small{min-height:52px;padding:0 18px;border:2px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-weight:700;color:var(--navy)}
+  h3{margin:18px 0 8px;font-family:var(--display);color:var(--navy)}
+  .runs{display:flex;flex-wrap:wrap;gap:8px}
+  .runs button{min-height:48px;padding:0 14px;border:2px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-weight:700;color:var(--navy)}
+  table.box{width:100%;border-collapse:collapse;font-size:1rem}
+  table.box th,table.box td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:center}
+  table.box td:first-child,table.box th:first-child{text-align:left}
+  table.box tr.cur td{background:var(--blue-tint);font-weight:800}
+  .foot{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+  .foot .btn{min-height:56px;font-size:1.1rem}
+</style>
+
+{% if cfg.had_saved %}<div class="status wait" id="had">Stats for this game were already saved. Scoring here <strong>continues from those numbers</strong> and replaces them when it saves.</div>{% endif %}
+<div class="status wait" id="sync" role="status" aria-live="polite">Getting ready…</div>
+
+<div class="tot"><span>Runs<b id="tR">0</b></span><span>Hits<b id="tH">0</b></span><span>Plays<b id="tP">0</b></span></div>
+
+<div class="up" aria-live="polite">
+  <small>At bat</small>
+  <div class="who"><span id="curName"></span><em id="curPos"></em></div>
+  <div class="nx" id="nextName"></div>
+</div>
+
+<div class="rbi" id="rbiRow"><span>RBI on this play:</span></div>
+<div class="plays">
+  <button class="play hit" data-k="1B">Single</button>
+  <button class="play hit" data-k="2B">Double</button>
+  <button class="play hit" data-k="3B">Triple</button>
+  <button class="play hit" data-k="HR">Home run<small>counts a run + RBI</small></button>
+  <button class="play bb" data-k="BB">Walk</button>
+  <button class="play out" data-k="OUT">Out<small>or reached on error</small></button>
+</div>
+<div class="row2">
+  <button id="sac" type="button">Sacrifice <small style="font-weight:600">(no at-bat)</small></button>
+  <button id="undo" type="button">↩ Undo last</button>
+  <button id="skip" type="button">Skip batter</button>
+</div>
+
+<h3>Someone scored a run — tap their name</h3>
+<div class="runs" id="runs"></div>
+
+<h3>The box score</h3>
+<div style="overflow-x:auto"><table class="box" id="box"></table></div>
+
+<div class="foot">
+  <button class="btn btn-navy" type="button" id="saveNow">Save to the website now</button>
+  <a class="btn btn-ghost" href="{{ back_url }}">Done</a>
+  <button class="btn btn-ghost" type="button" id="reset">Start this game over</button>
+</div>
+<p style="color:var(--muted);margin-top:14px">Tip: open this page once while you have Wi-Fi, before you go to the field. It then keeps working with no signal, and sends everything the next time the device is online.</p>
+
+<script>
+(function(){
+  var CFG={{ cfg|tojson }};
+  var KEYS=CFG.keys, P=CFG.players, N=P.length;
+  var S=load()||{events:[],idx:0,ver:0,sv:0,rbi:null};
+  var inflight=false,timer=null,msg="";
+
+  function load(){try{return JSON.parse(localStorage.getItem(CFG.key))}catch(e){return null}}
+  function persist(){try{localStorage.setItem(CFG.key,JSON.stringify(S))}catch(e){}}
+  function zero(){var o={};KEYS.forEach(function(k){o[k]=0});return o}
+  function totals(){
+    var T=P.map(function(p){var o=zero();KEYS.forEach(function(k){o[k]=p.base[k]||0});return o});
+    S.events.forEach(function(e){
+      var t=T[e.p];if(!t)return;
+      switch(e.k){
+        case '1B':t.ab++;t.h++;break;
+        case '2B':t.ab++;t.h++;t.b2++;break;
+        case '3B':t.ab++;t.h++;t.b3++;break;
+        case 'HR':t.ab++;t.h++;t.hr++;t.r++;break;
+        case 'BB':t.bb++;break;
+        case 'OUT':t.ab++;break;
+        case 'R':t.r++;break;
+      }
+      if(e.rbi)t.rbi+=e.rbi;
+    });
+    return T;
+  }
+  function touch(){S.ver=(S.ver||0)+1}
+  function add(e){e.idx=S.idx;S.events.push(e);touch();persist();render();queueSync()}
+  function play(k){
+    var rbi=S.rbi;if(rbi===null)rbi=(k==='HR')?1:0;
+    add({k:k,p:S.idx,rbi:rbi});
+    S.idx=(S.idx+1)%N;S.rbi=null;persist();render();
+  }
+  function undo(){
+    var e=S.events.pop();if(!e)return;
+    if(e.k!=='R'&&e.k!=='SKIP'){S.idx=e.idx}else if(e.k==='SKIP'){S.idx=e.idx}
+    touch();persist();render();queueSync();
+  }
+  function $(id){return document.getElementById(id)}
+  function render(){
+    var T=totals(),R=0,H=0;
+    T.forEach(function(t){R+=t.r;H+=t.h});
+    var done=S.events.filter(function(e){return e.k!=='R'&&e.k!=='SKIP'}).length;
+    $('tR').textContent=R;$('tH').textContent=H;$('tP').textContent=done;
+    $('curName').textContent=P[S.idx].name;$('curPos').textContent=(P[S.idx].pos||'')+(P[S.idx].sub?' · SUB':'');
+    $('nextName').textContent='Next up: '+P[(S.idx+1)%N].name;
+    var chips=$('rbiRow');chips.innerHTML='<span>RBI on this play:</span>';
+    [0,1,2,3,4].forEach(function(n){
+      var b=document.createElement('button');b.type='button';b.className='chip'+(S.rbi===n?' on':'');b.textContent=n;
+      b.onclick=function(){S.rbi=(S.rbi===n)?null:n;persist();render()};chips.appendChild(b)});
+    var runs=$('runs');runs.innerHTML='';
+    P.forEach(function(p,i){var b=document.createElement('button');b.type='button';
+      b.textContent=p.name.split(' ')[0]+(T[i].r?' ('+T[i].r+')':'');b.setAttribute('aria-label','Run scored by '+p.name);
+      b.onclick=function(){add({k:'R',p:i,rbi:0})};runs.appendChild(b)});
+    var h='<tr><th>Player</th><th>AB</th><th>H</th><th>R</th><th>RBI</th><th>BB</th></tr>';
+    P.forEach(function(p,i){var t=T[i];
+      h+='<tr'+(i===S.idx?' class="cur"':'')+'><td>'+(i+1)+'. '+esc(p.name)+'</td><td>'+t.ab+'</td><td>'+t.h+'</td><td>'+t.r+'</td><td>'+t.rbi+'</td><td>'+t.bb+'</td></tr>'});
+    $('box').innerHTML=h;
+    status();
+  }
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function pending(){return (S.ver||0)-(S.sv||0)}
+  function status(){
+    var el=$('sync'),n=pending();
+    if(msg){el.className='status bad';el.textContent=msg;return}
+    if(n<=0){el.className='status';el.textContent='✓ Everything is saved to the website.';return}
+    el.className='status wait';
+    el.textContent=(navigator.onLine?'Sending… ':'No signal — ')+'saved on this device ('+n+' play'+(n===1?'':'s')+' waiting to go to the website).';
+  }
+  function queueSync(){clearTimeout(timer);timer=setTimeout(sync,1500)}
+  function sync(){
+    if(inflight||pending()<=0&&!S.force)return;
+    if(!navigator.onLine){status();return}
+    inflight=true;var sending=S.ver||0,T=totals(),out={};
+    P.forEach(function(p,i){out[p.name]=T[i]});
+    var headers={'Content-Type':'application/json'};if(CFG.csrf)headers['X-CSRF-Token']=CFG.csrf;
+    fetch(CFG.save_url,{method:'POST',headers:headers,credentials:'same-origin',body:JSON.stringify({totals:out})})
+      .then(function(r){if(r.status===400||r.redirected)throw new Error('signin');return r.json()})
+      .then(function(j){
+        inflight=false;
+        if(j.ok){S.sv=sending;S.force=false;msg='';persist()}
+        else{msg='The website did not accept the numbers: '+(j.problems||[]).join(' ')+' Your plays are safe on this device.'}
+        status();if(pending()>0&&j.ok)queueSync();
+      })
+      .catch(function(e){inflight=false;msg=(e&&e.message==='signin')?'Please sign in again (open your manager link). Your plays are safe on this device.':'';status()});
+  }
+  document.querySelectorAll('.play').forEach(function(b){b.onclick=function(){play(b.getAttribute('data-k'))}});
+  $('sac').onclick=function(){var rbi=S.rbi===null?1:S.rbi;add({k:'SAC',p:S.idx,rbi:rbi});S.idx=(S.idx+1)%N;S.rbi=null;persist();render()};
+  $('undo').onclick=undo;
+  $('skip').onclick=function(){add({k:'SKIP',p:S.idx,rbi:0});S.idx=(S.idx+1)%N;persist();render()};
+  $('saveNow').onclick=function(){S.force=true;msg='';sync()};
+  $('reset').onclick=function(){if(confirm('Start this game over? This clears the plays on this device (anything already saved on the website stays until you save again).')){S={events:[],idx:0,ver:(S.ver||0)+1,sv:S.sv||0,rbi:null};persist();msg='';render();queueSync()}};
+  window.addEventListener('online',function(){msg='';sync()});window.addEventListener('offline',status);
+  setInterval(function(){if(pending()>0)sync()},30000);
+  if('serviceWorker' in navigator){navigator.serviceWorker.register({{ sw_url|tojson }}).then(function(){return navigator.serviceWorker.ready}).then(function(){return caches.open('jssa-score-v1')}).then(function(c){return c.add(location.href)}).catch(function(){})}
+  render();if(pending()>0)sync();
+})();
+</script>
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ back_url }}">← Back</a>{% endblock %}
