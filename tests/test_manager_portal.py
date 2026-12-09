@@ -93,7 +93,8 @@ mp._misses.clear()          # the wrong guesses above used up this test address'
 html = c.get("/manager/team").get_data(as_text=True)
 assert "Aces" in html and html.count('class="game"') == 2, html.count('class="game"')
 assert "vs." in html and "Bolts" in html and "Field 3" not in html and "Cubs" not in html
-assert DPAST not in html                                               # played game not offered
+upcoming_part = html.split("Earlier games")[0]
+assert DPAST not in upcoming_part and DPAST in html     # played game is under Earlier games, not offered as upcoming
 assert "Lineup not set yet" in html and "Print score sheet" not in html
 
 games = lineups.team_games("RED", "Aces")

@@ -64,7 +64,9 @@ save_lineup(last_tok, ["Al Aces", "Bob Bat", "Cal Cox", "Dan Dee"])
 # Home page: tomorrow's game offers stats; the played game with a lineup is listed under Earlier games; the one without is not
 home = c.get("/manager/team").get_data(as_text=True)
 assert "Enter game stats" in home and "Earlier games" in home and "Stats not entered yet" in home
-assert home.count('class="game done"') == 1, "only the earlier game that had a lineup"
+assert home.count('class="game done"') == 2, "every played game is listed, with or without a lineup"
+assert "No lineup was set for this game" in home and "Set lineup, then enter stats" in home, "a game played without a lineup can still get one afterwards"
+assert home.count("Change lineup") >= 1
 assert "Final 5–3" in home or "Final 5-3" in home
 assert "Change lineup" in home.split("Earlier games")[1], "played games can still have the lineup corrected (a late arrival)"
 assert "See my team" in home
