@@ -341,6 +341,103 @@ def stats_page(ent, token):
     return resp
 
 
+# ---------------------------------------------------------------------------
+# Live scoring (phone / iPad). The page keeps every play on the device, works
+# with no signal, and sends the running totals here whenever it is online.
+# ---------------------------------------------------------------------------
+_SW_JS = """
+const C='jssa-score-v1';
+self.addEventListener('install',e=>self.skipWaiting());
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',e=>{
+  const r=e.request,u=new URL(r.url);
+  if(r.method!=='GET'||u.origin!==location.origin||!/\\/score$/.test(u.pathname))return;
+  e.respondWith(fetch(r).then(res=>{const c=res.clone();caches.open(C).then(k=>k.put(r,c));return res})
+    .catch(()=>caches.match(r)));
+});
+"""
+
+
+def _sw_response():
+    resp = make_response(_SW_JS)
+    resp.headers["Content-Type"] = "application/javascript"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+def _score_view(div, team, game, save_url, sw_url, back_url, csrf, scorer):
+    lineup = lineups.saved_lineup(div, team, game)
+    batters = [r for r in (lineup or []) if r["status"] == "IN"]
+    if not batters:
+        return None
+    saved = lineups.saved_stats(div, team, game)
+    keys = [k for k, _ in lineups.STAT_FIELDS]
+    cfg = {
+        "key": "jssa-score:%s:%s" % (team.lower(), game["token"]),
+        "save_url": save_url, "csrf": csrf, "keys": keys,
+        "players": [{"name": b["name"], "pos": b["pos"], "sub": bool(b["sub"]),
+                     "base": {k: int((saved.get(b["name"].lower()) or {}).get(k, 0) or 0) for k in keys}}
+                    for b in batters],
+        "had_saved": bool(saved),
+    }
+    resp = make_response(render_template(
+        "manager/score.html", page_title="Score the Game", ent={"team": team, "division": div},
+        game=game, cfg=cfg, sw_url=sw_url, back_url=back_url))
+    return resp
+
+
+def _score_save(div, team, game, csrf_ok, who):
+    """JSON in: {totals: {player: {ab, r, h, ...}}}. Same checks and the same
+    save as the typed-in stats form."""
+    from flask import jsonify
+    if not csrf_ok():
+        return jsonify(ok=False, problems=["Please sign in again."]), 400
+    lineup = lineups.saved_lineup(div, team, game)
+    batters = [r for r in (lineup or []) if r["status"] == "IN"]
+    data = request.get_json(silent=True) or {}
+    totals = data.get("totals") if isinstance(data.get("totals"), dict) else {}
+    form = {"name": [b["name"] for b in batters]}
+    for k, _ in lineups.STAT_FIELDS:
+        form[k] = [str(int(totals.get(b["name"], {}).get(k, 0)))
+                   if str(totals.get(b["name"], {}).get(k, 0)).lstrip("-").isdigit() else "x"
+                   for b in batters]
+    rows, problems = lineups.clean_stats(batters, form)
+    if problems:
+        return jsonify(ok=False, problems=problems), 200
+    try:
+        lineups.save_stats(div, team, game, rows)
+    except Exception:
+        return jsonify(ok=False, problems=["The website couldn't save just now. Your plays are safe on this device."]), 200
+    lineups.log_activity(div, team, who, "Saved stats (live)", lineups.game_key(div, game))
+    return jsonify(ok=True, warnings=lineups.stat_warnings(rows, game)), 200
+
+
+@bp.route("/sw.js")
+def score_sw():
+    return _sw_response()
+
+
+@bp.route("/game/<token>/score")
+@manager_required
+def score_page(ent, token):
+    game = _game_or_404(ent, token)
+    resp = _score_view(ent["division"], ent["team"], game,
+                       url_for("manager.score_save", token=token), url_for("manager.score_sw"),
+                       url_for("manager.team_home"), _csrf_token(), False)
+    if resp is None:
+        return redirect(url_for("manager.lineup_page", token=token))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@bp.route("/game/<token>/score/save", methods=["POST"])
+@manager_required
+def score_save(ent, token):
+    game = _game_or_404(ent, token)
+    ok = lambda: hmac.compare_digest(str(session.get("mgr_csrf", "")), request.headers.get("X-CSRF-Token", ""))
+    return _score_save(ent["division"], ent["team"], game, ok, ent["name"])
+
+
 @bp.route("/stats")
 @manager_required
 def team_stats(ent):
@@ -477,3 +574,32 @@ def stats(token, gtoken):
     if resp is None:
         return redirect(url_for("scorer.home", token=token))
     return _private(resp)
+
+
+@scorer_bp.route("/sw.js")
+def score_sw():
+    return _sw_response()
+
+
+@scorer_bp.route("/<token>/game/<gtoken>/score")
+def score_page(token, gtoken):
+    owner = _scorer_team(token)
+    div, team = owner["division"], owner["team"]
+    game = lineups.find_game(div, team, gtoken)
+    if game is None:
+        abort(404)
+    resp = _score_view(div, team, game, url_for("scorer.score_save", token=token, gtoken=gtoken),
+                       url_for("scorer.score_sw"), url_for("scorer.home", token=token), "", True)
+    if resp is None:
+        return redirect(url_for("scorer.home", token=token))
+    return _private(resp)
+
+
+@scorer_bp.route("/<token>/game/<gtoken>/score/save", methods=["POST"])
+def score_save(token, gtoken):
+    owner = _scorer_team(token)
+    div, team = owner["division"], owner["team"]
+    game = lineups.find_game(div, team, gtoken)
+    if game is None:
+        abort(404)
+    return _score_save(div, team, game, lambda: True, "Scorekeeper")

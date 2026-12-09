@@ -115,3 +115,10 @@ Admin dashboard → **Manager Private Links**. Each team with a manager gets a s
 
 ## The Manager Private Links page has its own password
 Board members can sign in to the admin area but can't open **Manager Private Links** (which shows every team's link and can email them) without a second password. Set it yourself, outside the code: in the **Site Settings** tab of the website control sheet add a row **Manager Links Password** with the password in the next column (the same place as the Admin Password row; capitals and spaces don't matter). Until that row exists the page is locked for everyone. Unlocking lasts 30 minutes, and five wrong tries lock it for 15 minutes. The links are also stored in the **Manager Links** tab of that sheet, which you can read there at any time.
+
+## Live scoring (phone / iPad)
+Each game with a saved lineup has a **📱 Score live** button (managers' games list and the scorekeeper's game list). The page shows who is at bat; tap Single / Double / Triple / Home run / Walk / Out (or Sacrifice), pick the RBI count first if it isn't zero (a home run counts 1 by default), and tap a name when someone scores a run. It keeps the plays on the device, so it works with **no signal**, and sends the running totals to the same Game Stats the typed-in form uses whenever the device is online (after each play, when it reconnects, and every 30 seconds). Undo steps back one play.
+- Open the page once on Wi-Fi first; it is then stored on the device and reloads even with no signal.
+- Saving **replaces** that game's stats with the page's running totals, so score a game on one device at a time. If stats were already saved, scoring continues from them.
+- The batting order is the saved lineup. A mid-game lineup change isn't supported; use "Skip batter" and fix the stats on the normal stats form afterward.
+- Not a full scorebook: it keeps player stats and runs, not base-by-base diagrams or innings.
