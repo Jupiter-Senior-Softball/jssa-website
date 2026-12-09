@@ -206,14 +206,14 @@ def team_home(ent):
     for g in games:
         g["saved_in"] = saved.get(lineups.game_key(div, g))
         g["stats_in"] = stats.get(lineups.game_key(div, g))
-    # Earlier games only matter for entering stats / reprinting, so list the
-    # ones that had a lineup saved (most recent first).
+    # Every game that is over (most recent first), whether or not a lineup was
+    # saved: a manager who played without setting one can still add the lineup
+    # afterwards and enter the stats.
     earlier = []
     for g in lineups.team_games(div, team, earlier=True):
         key = lineups.game_key(div, g)
-        if key in saved:
-            g["saved_in"], g["stats_in"] = saved[key], stats.get(key)
-            earlier.append(g)
+        g["saved_in"], g["stats_in"] = saved.get(key), stats.get(key)
+        earlier.append(g)
     roster = lineups.team_roster(div, team)
     return render_template("manager/home.html", page_title=team, ent=ent,
                            games=games, earlier=earlier[:10],

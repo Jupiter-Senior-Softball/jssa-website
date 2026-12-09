@@ -41,19 +41,24 @@
 
 {% if earlier %}
 <h2>Earlier games</h2>
-<p class="none" style="margin-bottom:14px">After a game, enter the numbers from your score sheet here.</p>
+<p class="none" style="margin-bottom:14px">After a game, enter the numbers from your score sheet here. If you didn't set a lineup before the game, tap <strong>Set lineup</strong> first (who played and the batting order), then enter the stats.</p>
 {% for g in earlier %}
   <div class="game done">
     <div class="when">{{ g.dow }}{% if g.dow %}, {% endif %}{{ g.date }}{% if g.time %} · {{ g.time }}{% endif %}</div>
     <div class="vs">{{ "vs." if g.is_home else "at" }} <strong>{{ g.opponent }}</strong>
       {% if g.score_home != "" and g.score_away != "" %}· Final {{ g.score_home if g.is_home else g.score_away }}–{{ g.score_away if g.is_home else g.score_home }}{% endif %}</div>
     {% if g.stats_in %}<span class="status ok">✓ Stats saved · {{ g.stats_in }} players</span>
-    {% else %}<span class="status todo">Stats not entered yet</span>{% endif %}
+    {% elif g.saved_in %}<span class="status todo">Stats not entered yet</span>
+    {% else %}<span class="status todo">No lineup was set for this game</span>{% endif %}
     <div class="btns">
+      {% if g.saved_in %}
       <a class="btn btn-navy" href="{{ url_for('manager.stats_page', token=g.token) }}">{{ "Edit game stats" if g.stats_in else "Enter game stats" }}</a>
       <a class="btn btn-ghost" href="{{ url_for('manager.lineup_page', token=g.token) }}">✏️ Change lineup</a>
       <a class="btn btn-ghost" href="{{ url_for('manager.score_page', token=g.token) }}">📱 Score live</a>
       <a class="btn btn-ghost" href="{{ url_for('manager.print_sheet', token=g.token) }}" target="_blank" rel="noopener">🖨 Print score sheet</a>
+      {% else %}
+      <a class="btn btn-navy" href="{{ url_for('manager.lineup_page', token=g.token) }}">Set lineup, then enter stats</a>
+      {% endif %}
     </div>
   </div>
 {% endfor %}
