@@ -1042,3 +1042,102 @@ def send_reminders(base_url):
     if test_to:
         out["note"] = "Test mode is on, so everything went to %s instead of the managers." % test_to
     return out
+
+
+# ---------------------------------------------------------------------------
+# Portal activity log: who signed in, who printed, who saved (for the board)
+# ---------------------------------------------------------------------------
+ACTIVITY_TAB = "Portal Activity"
+ACTIVITY_HEADERS = ["When", "Division", "Team", "Who", "Event", "Detail"]
+_activity_cache = {"data": None, "ts": 0.0}
+_last_seen = {}                       # (team) -> time of the last 'Visited' row written
+
+
+def log_activity(division, team, who, event, detail=""):
+    """Add one line to the Portal Activity tab. Best effort: a logging problem
+    must never get in a manager's way."""
+    try:
+        import gspread
+        stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+        sh = sheets._control_sheet(readonly=False)
+        try:
+            ws = sh.worksheet(ACTIVITY_TAB)
+        except gspread.WorksheetNotFound:
+            ws = sh.add_worksheet(title=ACTIVITY_TAB, rows=2000, cols=len(ACTIVITY_HEADERS))
+            ws.update([ACTIVITY_HEADERS], "A1")
+        ws.append_row([stamp, division, team, who, event, detail], value_input_option="RAW")
+        with sheets._lock:
+            _activity_cache["ts"] = 0.0
+    except Exception:
+        pass
+
+
+def note_visit(division, team, who):
+    """Log 'Visited' for a signed-in manager, at most once every 30 minutes."""
+    now = time.time()
+    if now - _last_seen.get(team, 0) > 30 * 60:
+        _last_seen[team] = now
+        log_activity(division, team, who, "Visited")
+
+
+def activity_records():
+    now = time.time()
+    with sheets._lock:
+        if _activity_cache["data"] is not None and now - _activity_cache["ts"] < 30:
+            return _activity_cache["data"]
+    try:
+        rows = sheets._control_tab_rows(ACTIVITY_TAB, ACTIVITY_HEADERS, [])
+    except Exception:
+        return _activity_cache["data"] or []
+    out = []
+    if rows:
+        cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
+        read = sheets._row_reader(cols)
+        for r in rows[1:]:
+            g = read(r)
+            if g("when") and g("team"):
+                out.append({"when": g("when"), "team": g("team"), "who": g("who"),
+                            "event": g("event"), "detail": g("detail")})
+    with sheets._lock:
+        _activity_cache["data"] = out
+        _activity_cache["ts"] = now
+    return out
+
+
+def pretty_when(stamp):
+    """'2026-12-08 16:12:00' -> 'Tue 4:12 PM'."""
+    try:
+        d = datetime.datetime.strptime(stamp[:19], "%Y-%m-%d %H:%M:%S")
+        return d.strftime("%a %-I:%M %p")
+    except Exception:
+        return stamp
+
+
+def upcoming_status(days=7, today=None):
+    """For the board: one entry per team with a manager —
+    {division, team, manager, last_seen, games:[{label, lineup_at, printed_at}]}
+    covering the team's games from today through the next `days` days."""
+    today = today or datetime.datetime.now(sheets._EASTERN).date()
+    acts = activity_records()
+    out = []
+    for t in manager_teams():
+        div, team = t["division"], t["team"]
+        mine = [a for a in acts if _same_team(a["team"], team)]
+        seen = [a["when"] for a in mine if a["event"] in ("Signed in", "Visited")]
+        recs = _lineup_records(team)
+        games = []
+        for g in team_games(div, team, today=today - datetime.timedelta(days=1)):
+            k = sheets.game_sort_key(g)
+            if k[0] != 0 or not (0 <= (k[1].date() - today).days <= days):
+                continue
+            key = game_key(div, g)
+            stamps = [r["saved_at"] for r in recs if r["game"] == key and r["saved_at"]]
+            prints = [a["when"] for a in mine if a["event"] == "Printed" and a["detail"] == key]
+            games.append({"label": "%s%s%s%s vs. %s" % (g.get("dow") or "", ", " if g.get("dow") else "",
+                                                         g.get("date"), (" · " + g["time"]) if g.get("time") else "",
+                                                         g.get("opponent")),
+                          "lineup_at": max(stamps) if stamps else "",
+                          "printed_at": max(prints) if prints else ""})
+        out.append({"division": div, "team": team, "manager": t["managers"][0]["name"],
+                    "last_seen": max(seen) if seen else "", "games": games})
+    return out

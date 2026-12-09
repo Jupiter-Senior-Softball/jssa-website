@@ -127,6 +127,7 @@ def login():
                                   "email": email.strip().lower(),
                                   "div": ent["division"], "team": ent["team"]}
                 session.permanent = True      # stay signed in on their phone
+                lineups.log_activity(ent["division"], ent["team"], ent["name"], "Signed in")
                 return redirect(url_for("manager.team_home"))
     return render_template("manager/login.html", page_title="Manager Sign-In",
                            error=error, last=last, email=email, chosen=chosen, teams=teams,
@@ -143,6 +144,7 @@ def logout():
 @manager_required
 def team_home(ent):
     div, team = ent["division"], ent["team"]
+    lineups.note_visit(div, team, ent["name"])
     games = lineups.team_games(div, team)
     saved = lineups.saved_game_keys(team)
     stats = lineups.saved_stat_counts(team)
@@ -191,6 +193,7 @@ def lineup_page(ent, token):
                 problems.append("Sorry — the lineup could not be saved just now. "
                                 "Nothing was lost on this page; please try again in a moment.")
             else:
+                lineups.log_activity(div, team, ent["name"], "Saved lineup", lineups.game_key(div, game))
                 return redirect(url_for("manager.team_home", saved=token))
         rows = entries or None
         if rows is None:
@@ -212,6 +215,7 @@ def print_sheet(ent, token):
     saved = lineups.saved_lineup(div, team, game)
     if not saved:
         return redirect(url_for("manager.lineup_page", token=token))
+    lineups.log_activity(div, team, ent["name"], "Printed", lineups.game_key(div, game))
     batters = [r for r in saved if r["status"] == "IN"]
     outs = [r for r in saved if r["status"] != "IN"]
     label = dict(lineups.POSITIONS)
@@ -234,7 +238,7 @@ def _stat_rows_for_form(batters, saved):
     return out
 
 
-def _stats_view(div, team, game, post_url, back_url, back_label, csrf_ok, scorer=False):
+def _stats_view(div, team, game, post_url, back_url, back_label, csrf_ok, scorer=False, who=""):
     """The stats form, shared by the signed-in manager and the team's private
     scorekeeper link. `csrf_ok` is a function (the scorekeeper link carries its
     own secret in the address instead of a cookie, so there is nothing to forge)."""
@@ -253,6 +257,7 @@ def _stats_view(div, team, game, post_url, back_url, back_label, csrf_ok, scorer
             try:
                 lineups.save_stats(div, team, game, rows)
                 saved_ok = True
+                lineups.log_activity(div, team, who or "Manager", "Saved stats", lineups.game_key(div, game))
                 warnings = lineups.stat_warnings(rows, game)
             except Exception:
                 problems.append("Sorry — the stats could not be saved just now. "
@@ -274,7 +279,8 @@ def stats_page(ent, token):
     game = _game_or_404(ent, token)
     resp = _stats_view(ent["division"], ent["team"], game,
                        url_for("manager.stats_page", token=token),
-                       url_for("manager.team_home"), "← Back to my games", _csrf_ok)
+                       url_for("manager.team_home"), "← Back to my games", _csrf_ok,
+                       who=ent["name"])
     if resp is None:
         return redirect(url_for("manager.lineup_page", token=token))
     return resp
@@ -412,7 +418,7 @@ def stats(token, gtoken):
         abort(404)
     resp = _stats_view(div, team, game, url_for("scorer.stats", token=token, gtoken=gtoken),
                        url_for("scorer.home", token=token), "← Back to the game list",
-                       lambda: True, scorer=True)
+                       lambda: True, scorer=True, who="Scorekeeper")
     if resp is None:
         return redirect(url_for("scorer.home", token=token))
     return _private(resp)
