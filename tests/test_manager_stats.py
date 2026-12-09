@@ -66,6 +66,7 @@ home = c.get("/manager/team").get_data(as_text=True)
 assert "Enter game stats" in home and "Earlier games" in home and "Stats not entered yet" in home
 assert home.count('class="game done"') == 1, "only the earlier game that had a lineup"
 assert "Final 5–3" in home or "Final 5-3" in home
+assert "Change lineup" in home.split("Earlier games")[1], "played games can still have the lineup corrected (a late arrival)"
 assert "See my team" in home
 
 # The form: batting order, 8 boxes each, zeros

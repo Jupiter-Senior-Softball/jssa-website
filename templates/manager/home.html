@@ -51,6 +51,7 @@
     {% else %}<span class="status todo">Stats not entered yet</span>{% endif %}
     <div class="btns">
       <a class="btn btn-navy" href="{{ url_for('manager.stats_page', token=g.token) }}">{{ "Edit game stats" if g.stats_in else "Enter game stats" }}</a>
+      <a class="btn btn-ghost" href="{{ url_for('manager.lineup_page', token=g.token) }}">✏️ Change lineup</a>
       <a class="btn btn-ghost" href="{{ url_for('manager.score_page', token=g.token) }}">📱 Score live</a>
       <a class="btn btn-ghost" href="{{ url_for('manager.print_sheet', token=g.token) }}" target="_blank" rel="noopener">🖨 Print score sheet</a>
     </div>
