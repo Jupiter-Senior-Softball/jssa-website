@@ -1,0 +1,28 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ owner.team }} · {{ owner.division }} Division · Scorekeeper{% endblock %}
+{% block sub %}<p class="sub">Thanks for keeping the book! Tap a game to type in the numbers from the score sheet.</p>{% endblock %}
+{% block body %}
+<meta name="robots" content="noindex, nofollow">
+<style>
+  html{font-size:112.5%}
+  .game{border:1px solid var(--line);border-left:10px solid var(--blue);border-radius:14px;padding:20px 22px;margin-bottom:16px;background:#fff}
+  .game .when{font-family:var(--display);font-weight:800;font-size:1.3rem;color:var(--navy)}
+  .game .vs{font-size:1.1rem;margin:4px 0 10px}
+  .status{display:inline-block;font-weight:700;border-radius:999px;padding:5px 14px;font-size:.95rem;margin:6px 0 14px}
+  .status.ok{background:#e8f6ee;color:#1a7f4b}
+  .status.todo{background:#fff8e6;color:#7a5b12}
+  .none{color:var(--muted);font-size:1.1rem}
+</style>
+{% for g in games %}
+  <div class="game">
+    <div class="when">{{ g.dow }}{% if g.dow %}, {% endif %}{{ g.date }}{% if g.time %} · {{ g.time }}{% endif %}</div>
+    <div class="vs">{{ "vs." if g.is_home else "at" }} <strong>{{ g.opponent }}</strong></div>
+    {% if g.stats_in %}<span class="status ok">✓ Stats saved · {{ g.stats_in }} players</span>
+    {% else %}<span class="status todo">Stats not entered yet</span>{% endif %}
+    <div><a class="btn btn-navy" href="{{ url_for('scorer.stats', token=token, gtoken=g.token) }}">{{ "Edit game stats" if g.stats_in else "Enter game stats" }}</a></div>
+  </div>
+{% else %}
+  <p class="none">No finished games are ready for stats yet. They show up here once your manager has set the lineup and the game has been played.</p>
+{% endfor %}
+{% endblock %}
+{% block footer_btns %}{% endblock %}
