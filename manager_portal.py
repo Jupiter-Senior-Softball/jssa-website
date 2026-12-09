@@ -23,7 +23,7 @@ import hmac
 import secrets
 import time
 
-from flask import (Blueprint, current_app, redirect, render_template, request,
+from flask import (Blueprint, current_app, make_response, redirect, render_template, request,
                    session, url_for, abort)
 
 import lineups
@@ -234,18 +234,17 @@ def _stat_rows_for_form(batters, saved):
     return out
 
 
-@bp.route("/game/<token>/stats", methods=["GET", "POST"])
-@manager_required
-def stats_page(ent, token):
-    div, team = ent["division"], ent["team"]
-    game = _game_or_404(ent, token)
+def _stats_view(div, team, game, post_url, back_url, back_label, csrf_ok, scorer=False):
+    """The stats form, shared by the signed-in manager and the team's private
+    scorekeeper link. `csrf_ok` is a function (the scorekeeper link carries its
+    own secret in the address instead of a cookie, so there is nothing to forge)."""
     lineup = lineups.saved_lineup(div, team, game)
     batters = [r for r in (lineup or []) if r["status"] == "IN"]
     if not batters:
-        return redirect(url_for("manager.lineup_page", token=token))
+        return None
     problems, warnings, saved_ok = [], [], False
     if request.method == "POST":
-        if not _csrf_ok():
+        if not csrf_ok():
             abort(400)
         form = {k: request.form.getlist(k)
                 for k in ["name"] + [k for k, _ in lineups.STAT_FIELDS]}
@@ -261,9 +260,24 @@ def stats_page(ent, token):
         shown = _stat_rows_for_form(batters, {r["name"].lower(): r for r in rows})
     else:
         shown = _stat_rows_for_form(batters, lineups.saved_stats(div, team, game))
-    return render_template("manager/stats.html", page_title="Game Stats", ent=ent,
-                           game=game, rows=shown, fields=lineups.STAT_FIELDS,
-                           problems=problems, warnings=warnings, saved_ok=saved_ok)
+    resp = make_response(render_template(
+        "manager/stats.html", page_title="Game Stats", ent={"team": team, "division": div},
+        game=game, rows=shown, fields=lineups.STAT_FIELDS, problems=problems,
+        warnings=warnings, saved_ok=saved_ok, post_url=post_url, back_url=back_url,
+        back_label=back_label, scorer=scorer))
+    return resp
+
+
+@bp.route("/game/<token>/stats", methods=["GET", "POST"])
+@manager_required
+def stats_page(ent, token):
+    game = _game_or_404(ent, token)
+    resp = _stats_view(ent["division"], ent["team"], game,
+                       url_for("manager.stats_page", token=token),
+                       url_for("manager.team_home"), "← Back to my games", _csrf_ok)
+    if resp is None:
+        return redirect(url_for("manager.lineup_page", token=token))
+    return resp
 
 
 @bp.route("/stats")
@@ -279,7 +293,9 @@ def team_stats(ent):
                            ent=ent, rows=rows, total=total,
                            fields=lineups.STAT_FIELDS, roster=roster,
                            hidden=hidden, saved=request.args.get("privacy"),
-                           links=links, base=base, link_msg=request.args.get("links"))
+                           links=links, base=base, link_msg=request.args.get("links"),
+                           scorer=lineups.scorer_token(ent["team"]),
+                           scorer_msg=request.args.get("scorer"))
 
 
 @bp.route("/stats/privacy", methods=["POST"])
@@ -327,3 +343,76 @@ def links_reset(ent):
     except Exception:
         ok = False
     return redirect(url_for("manager.team_stats", links="reset" if ok else "failed") + "#links")
+
+
+@bp.route("/scorekeeper/make", methods=["POST"])
+@manager_required
+def scorer_make(ent):
+    """Create the team's scorekeeper link, or replace it with a fresh one."""
+    if not _csrf_ok():
+        abort(400)
+    try:
+        had = bool(lineups.scorer_token(ent["team"]))
+        lineups.make_scorer_link(ent["division"], ent["team"])
+    except Exception:
+        return redirect(url_for("manager.team_stats", scorer="failed") + "#scorer")
+    return redirect(url_for("manager.team_stats", scorer="new" if had else "made") + "#scorer")
+
+
+@bp.route("/scorekeeper/off", methods=["POST"])
+@manager_required
+def scorer_off(ent):
+    if not _csrf_ok():
+        abort(400)
+    try:
+        lineups.turn_off_scorer_link(ent["team"])
+    except Exception:
+        return redirect(url_for("manager.team_stats", scorer="failed") + "#scorer")
+    return redirect(url_for("manager.team_stats", scorer="off") + "#scorer")
+
+
+# ---------------------------------------------------------------------------
+# The scorekeeper's pages — reached only through the team's private link.
+# They show one team's game list and its stats forms; nothing else.
+# ---------------------------------------------------------------------------
+scorer_bp = Blueprint("scorer", __name__, url_prefix="/scorekeeper")
+
+
+def _private(resp):
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _scorer_team(token):
+    if _locked():
+        abort(429)
+    owner = lineups.scorer_owner(token)
+    if owner is None:
+        _note_miss()
+        abort(404)
+    return owner
+
+
+@scorer_bp.route("/<token>")
+def home(token):
+    owner = _scorer_team(token)
+    games = lineups.stat_games(owner["division"], owner["team"])
+    return _private(make_response(render_template(
+        "manager/scorer_home.html", page_title=owner["team"], owner=owner,
+        games=games, token=token)))
+
+
+@scorer_bp.route("/<token>/game/<gtoken>", methods=["GET", "POST"])
+def stats(token, gtoken):
+    owner = _scorer_team(token)
+    div, team = owner["division"], owner["team"]
+    game = lineups.find_game(div, team, gtoken)
+    if game is None:
+        abort(404)
+    resp = _stats_view(div, team, game, url_for("scorer.stats", token=token, gtoken=gtoken),
+                       url_for("scorer.home", token=token), "← Back to the game list",
+                       lambda: True, scorer=True)
+    if resp is None:
+        return redirect(url_for("scorer.home", token=token))
+    return _private(resp)

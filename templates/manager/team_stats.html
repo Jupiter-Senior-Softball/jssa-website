@@ -66,6 +66,30 @@
 </form>
 {% endif %}
 
+<section class="links" id="scorer">
+  <h2>Let a helper enter the stats</h2>
+  <p>Does a spouse, or a player who loves keeping the book, want to type in the numbers? Make a <strong>scorekeeper link</strong> and send it to them. It opens your team's finished games and the stats form &mdash; <strong>nothing else</strong>: they can't change your lineup, see your sign-in, or touch the privacy choices. If it ever gets passed around, tap <strong>Make a new link</strong> and the old one stops working at once.</p>
+  {% if scorer_msg == "made" %}<p style="color:#1a7f4b;font-weight:700">✓ Link created. Copy it and send it to your scorekeeper.</p>
+  {% elif scorer_msg == "new" %}<p style="color:#1a7f4b;font-weight:700">✓ New link created. The old one no longer works.</p>
+  {% elif scorer_msg == "off" %}<p style="color:#1a7f4b;font-weight:700">✓ Scorekeeper link turned off.</p>
+  {% elif scorer_msg == "failed" %}<p style="color:#b3151b;font-weight:700">Sorry, that didn't go through. Please try again in a moment.</p>{% endif %}
+  {% if scorer %}
+  <div class="lk"><div class="row">
+    <input type="text" readonly value="{{ base }}/scorekeeper/{{ scorer }}" aria-label="Scorekeeper link" onfocus="this.select()">
+    <button type="button" class="copy" onclick="var i=this.parentNode.querySelector('input');i.select();(navigator.clipboard?navigator.clipboard.writeText(i.value):document.execCommand('copy'));this.textContent='Copied ✓';var b=this;setTimeout(function(){b.textContent='Copy link'},2000)">Copy link</button>
+    <form method="post" action="{{ url_for('manager.scorer_make') }}" onsubmit="return confirm('Make a new link? The old one will stop working.')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button type="submit" class="new">Make a new link</button></form>
+    <form method="post" action="{{ url_for('manager.scorer_off') }}" onsubmit="return confirm('Turn the scorekeeper link off?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button type="submit" class="new">Turn it off</button></form>
+  </div></div>
+  {% else %}
+  <form method="post" action="{{ url_for('manager.scorer_make') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-navy" type="submit" style="min-height:56px;font-size:1.1rem">Make a scorekeeper link</button>
+  </form>
+  {% endif %}
+</section>
+
 {% if roster %}
 <section class="links" id="links">
   <h2>Private links for your players</h2>

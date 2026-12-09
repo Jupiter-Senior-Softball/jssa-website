@@ -132,7 +132,7 @@ html = c.get("/manager/game/" + tok1).get_data(as_text=True)
 for n in ("Al Aces", "Bob Bat", "Cal Cox", "Dan Dee"): assert 'value="%s"' % n in html
 assert '<optgroup label="Bolts">' in html and "Fred Fox" in html and "Hal Hay" not in html
 assert html.count('<option value="Fred Fox">') == 1
-assert all(code in html for code in ("LCF", "RCF", "SF", "EH", "SS")) and "Position…" in html
+assert all(code in html for code in ("LCF", "RCF", "MF", "SS")) and "Position…" in html and (chr(34)+"EH"+chr(34)) not in html and "Extra hitter" not in html and "Midfielder" in html
 csrf = html.split('name="csrf" value="')[1].split('"')[0]
 
 def post(token, names, pos, st, tok=csrf):
@@ -160,7 +160,7 @@ assert [(x[6], x[7], x[8], x[9], x[10]) for x in store] == [
     ("", "Dan Dee", "", "OUT", "")], store
 assert all(x[1] == "RED" and x[2] == "Aces" and x[5] == "Bolts" for x in store)
 
-# Home page now shows it saved; page reload shows duplicate-SS warning on re-save
+# Home page now shows it saved; two players at the same position (SS twice) saves fine, with no warning
 home = c.get("/manager/team?saved=" + tok1).get_data(as_text=True)
 assert "Lineup saved · 4 playing" in home and "Print score sheet" in home and "✓ Lineup saved." in home
 r = post(tok1, ["Cal Cox", "Bob Bat"], ["SS", "SS"], ["IN", "IN"])

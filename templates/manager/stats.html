@@ -23,6 +23,8 @@
   .nm em{font-style:normal;font-weight:600;color:var(--muted);font-size:.9rem;margin-left:6px}
   .subtag{background:var(--red);color:#fff;border-radius:6px;padding:2px 7px;font-size:.72rem;letter-spacing:.08em;vertical-align:middle}
   .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+  .grid label.key span{color:var(--navy)}
+  .grid label.key input{border-color:var(--navy)}
   .grid label{display:block;text-align:center;font-family:var(--display);font-weight:700;font-size:.85rem;color:var(--muted)}
   .grid input{display:block;width:100%;margin-top:4px;min-height:54px;text-align:center;font:inherit;font-size:1.3rem;font-weight:700;
     color:var(--ink);border:2px solid var(--line);border-radius:10px;background:#fff;padding:0}
@@ -36,14 +38,14 @@
 {% if problems %}<div class="msg bad" role="alert">Please fix this before saving:<ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
 {% if warnings %}<div class="msg warn" role="status">Heads up (your stats were still saved):<ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
 
-<p class="howto">Copy each player's totals from your score sheet &mdash; the columns are in the same order. Leave a box at <strong>0</strong> if it doesn't apply.</p>
+<p class="howto">Copy each player's totals from the score sheet &mdash; the columns are in the same order. <strong>Short on time? Just fill in AB and H</strong> (at-bats and hits): that's all the batting averages need. Every other box is a bonus, and a blank box counts as 0.</p>
 <details class="howto" style="margin-bottom:16px"><summary style="cursor:pointer;font-weight:700;color:var(--navy);min-height:44px;display:flex;align-items:center">What do these mean?</summary>
 <strong>AB</strong> at-bats (walks don't count) · <strong>R</strong> runs scored · <strong>H</strong> hits of every kind · <strong>2B / 3B / HR</strong> doubles, triples, home runs (they're <em>also</em> counted in H) · <strong>RBI</strong> runs batted in · <strong>BB</strong> walks.</details>
 
 <div class="tot" aria-live="polite"><span>Runs <b id="tr">0</b></span><span>Hits <b id="th">0</b></span><span>Home runs <b id="thr">0</b></span><span>RBI <b id="trbi">0</b></span></div>
 
-<form method="post" action="{{ url_for('manager.stats_page', token=game.token) }}" id="statform">
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<form method="post" action="{{ post_url }}" id="statform">
+  {% if not scorer %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endif %}
   <ol class="srows">
   {% for r in rows %}
     <li class="srow">
@@ -52,7 +54,7 @@
       <input type="hidden" name="name" value="{{ r.name }}">
       <div class="grid">
         {% for key, label in fields %}
-        <label>{{ label }}<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" name="{{ key }}" data-k="{{ key }}" value="{{ r[key] }}" aria-label="{{ r.name }} {{ label }}" onfocus="this.select()"></label>
+        <label{% if key in ("ab","h") %} class="key"{% endif %}><span>{{ label }}</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" name="{{ key }}" data-k="{{ key }}" value="{{ r[key] }}" aria-label="{{ r.name }} {{ label }}" onfocus="this.select()"></label>
         {% endfor %}
       </div>
     </li>
@@ -60,7 +62,7 @@
   </ol>
   <div class="savebar">
     <button class="btn btn-navy" type="submit">Save game stats</button>
-    <a class="btn btn-ghost" href="{{ url_for('manager.team_home') }}">Done</a>
+    <a class="btn btn-ghost" href="{{ back_url }}">Done</a>
   </div>
 </form>
 <script>
@@ -69,8 +71,18 @@
   function sum(k){var t=0;f.querySelectorAll('input[data-k='+k+']').forEach(function(i){t+=parseInt(i.value,10)||0});return t}
   function upd(){document.getElementById('tr').textContent=sum('r');document.getElementById('th').textContent=sum('h');
     document.getElementById('thr').textContent=sum('hr');document.getElementById('trbi').textContent=sum('rbi')}
-  f.addEventListener('input',upd);upd();
+  var boxes=[].slice.call(f.querySelectorAll('.grid input'));
+  // After one digit, jump to the next box (a game total never needs two digits
+  // in practice; typing a second digit still works if you go back). Enter also moves on.
+  f.addEventListener('input',function(e){
+    var i=boxes.indexOf(e.target);
+    if(e.target.value.length>=1&&/^[0-9]$/.test(e.target.value.slice(-1))&&e.inputType&&e.inputType.indexOf('insert')===0&&i>-1&&i<boxes.length-1){boxes[i+1].focus()}
+    upd()});
+  f.addEventListener('keydown',function(e){
+    if(e.key==='Enter'&&e.target.matches&&e.target.matches('.grid input')){e.preventDefault();
+      var i=boxes.indexOf(e.target);if(i<boxes.length-1)boxes[i+1].focus()}});
+  upd();
 })();
 </script>
 {% endblock %}
-{% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('manager.team_home') }}">← Back to my games</a>{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ back_url }}">{{ back_label }}</a>{% endblock %}

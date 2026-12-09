@@ -51,6 +51,7 @@ import lineups  # noqa: E402
 import manager_portal  # noqa: E402
 import player_portal  # noqa: E402
 app.register_blueprint(manager_portal.bp)
+app.register_blueprint(manager_portal.scorer_bp)
 app.register_blueprint(player_portal.bp)
 
 
@@ -1281,6 +1282,35 @@ def _cancel_day(raw):
     if (raw or "").strip().lower() == "tomorrow":
         return "tomorrow", today + datetime.timedelta(days=1)
     return "today", today
+
+
+@app.route("/admin/stats-tracker")
+@login_required
+def admin_stats_tracker():
+    """Which teams have entered stats for their recent games, and who a
+    reminder would go to. Nothing here sends."""
+    try:
+        tracker = lineups.stats_tracker()
+        targets = lineups.reminder_targets(tracker)
+        error = None
+    except Exception as e:
+        tracker, targets, error = [], [], str(e)
+    return render_template("admin/stats-tracker.html", tracker=tracker, targets=targets,
+                           error=error, result=session.pop("remind_result", None),
+                           page_title="Game Stats Tracker")
+
+
+@app.route("/admin/stats-tracker/remind", methods=["POST"])
+@login_required
+def admin_stats_remind():
+    base = (request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
+            + "://" + request.host)
+    try:
+        session["remind_result"] = lineups.send_reminders(base)
+    except Exception as e:
+        session["remind_result"] = {"sent": 0, "no_email": [], "failed": [],
+                                    "note": "Something went wrong: %s" % e}
+    return redirect(url_for("admin_stats_tracker"))
 
 
 @app.route("/admin/cancel")

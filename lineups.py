@@ -80,12 +80,11 @@ POSITIONS = [
     ("2B", "Second base"),
     ("3B", "Third base"),
     ("SS", "Shortstop"),
-    ("SF", "Short fielder (5th infielder)"),
+    ("MF", "Midfielder"),
     ("LF", "Left field"),
     ("LCF", "Left-center field"),
     ("RCF", "Right-center field"),
     ("RF", "Right field"),
-    ("EH", "Extra hitter (bats only)"),
 ]
 POSITION_CODES = [code for code, _ in POSITIONS]
 
@@ -407,6 +406,7 @@ def clean_lineup(division, team, names, positions, statuses):
             continue
         seen.add(k)
         pos = (positions[i] if i < len(positions) else "").strip().upper()
+        pos = {"SF": "MF", "EH": ""}.get(pos, pos)      # older saved lineups
         if pos and pos not in POSITION_CODES:
             problems.append("%s has an unknown position." % name)
             continue
@@ -416,15 +416,9 @@ def clean_lineup(division, team, names, positions, statuses):
     ins = [e for e in entries if e["status"] == "IN"]
     if not ins:
         problems.append("Mark at least one player as playing (IN).")
-    taken = {}
-    for e in ins:
+    for e in ins:        # the same position may be used more than once
         if not e["pos"]:
             warnings.append("%s has no position yet." % e["name"])
-        elif e["pos"] != "EH":
-            taken.setdefault(e["pos"], []).append(e["name"])
-    for pos, who in taken.items():
-        if len(who) > 1:
-            warnings.append("Two players are at %s: %s." % (pos, " and ".join(who)))
     # IN players first (that is the batting order), OUT players after.
     entries = ins + [e for e in entries if e["status"] != "IN"]
     return entries, problems, warnings
@@ -856,3 +850,195 @@ def player_card(name):
     total["avg"] = _avg(total["h"], total["ab"])
     games = [dict(r, avg=_avg(r["h"], r["ab"])) for r in mine]
     return total, games
+
+
+# ---------------------------------------------------------------------------
+# Scorekeeper link: one private link per team that lets a helper (a spouse, a
+# player who keeps the book) type in game stats, and nothing else
+# ---------------------------------------------------------------------------
+SCORER_TAB = "Scorekeeper Links"
+SCORER_HEADERS = ["Key", "Division", "Team", "Token", "Created"]
+_scorer_cache = {"data": None, "ts": 0.0}
+
+
+def _scorer_key(team):
+    return "scorer:" + str(team).strip().lower()
+
+
+def _scorer_records():
+    now = time.time()
+    with sheets._lock:
+        if _scorer_cache["data"] is not None and now - _scorer_cache["ts"] < _LINKS_TTL:
+            return _scorer_cache["data"]
+    try:
+        rows = sheets._control_tab_rows(SCORER_TAB, SCORER_HEADERS, [])
+    except Exception:
+        return _scorer_cache["data"] or []
+    out = []
+    if rows:
+        cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
+        read = sheets._row_reader(cols)
+        for r in rows[1:]:
+            g = read(r)
+            if g("key").startswith("scorer:") and g("token") and g("team"):
+                out.append({"division": sheets._norm_div(g("division")),
+                            "team": g("team"), "token": g("token")})
+    with sheets._lock:
+        _scorer_cache["data"] = out
+        _scorer_cache["ts"] = now
+    return out
+
+
+def _scorer_changed():
+    with sheets._lock:
+        _scorer_cache["ts"] = 0.0
+
+
+def scorer_token(team):
+    """This team's scorekeeper token, or ''."""
+    for r in _scorer_records():
+        if _same_team(r["team"], team):
+            return r["token"]
+    return ""
+
+
+def make_scorer_link(division, team):
+    """Create the team's scorekeeper link — or replace it with a brand-new one
+    (the old link stops working at once)."""
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    tok = secrets.token_urlsafe(12)
+    _replace_rows(SCORER_TAB, SCORER_HEADERS, _scorer_key(team), team,
+                  [[_scorer_key(team), division, team, tok, stamp]])
+    _scorer_changed()
+    return tok
+
+
+def turn_off_scorer_link(team):
+    _replace_rows(SCORER_TAB, SCORER_HEADERS, _scorer_key(team), team, [])
+    _scorer_changed()
+
+
+def scorer_owner(token):
+    """{division, team} for a scorekeeper token, or None."""
+    token = str(token or "")
+    for r in _scorer_records():
+        if _same(r["token"], token):
+            return {"division": r["division"], "team": r["team"]}
+    return None
+
+
+def stat_games(division, team):
+    """Games a scorekeeper can enter stats for: the ones with a saved lineup
+    that are over, plus any today. Most recent first, with `stats_in` counts."""
+    saved = saved_game_keys(team)
+    counts = saved_stat_counts(team)
+    today = datetime.datetime.now(sheets._EASTERN).date()
+    out = []
+    for g in team_games(division, team) + team_games(division, team, earlier=True):
+        key = game_key(division, g)
+        k = sheets.game_sort_key(g)
+        is_today = k[0] == 0 and k[1].date() == today
+        over = (k[0] == 0 and k[1].date() < today) or (
+            g.get("score_home", "") != "" and g.get("score_away", "") != "")
+        if key in saved and (over or is_today):
+            out.append(dict(g, saved_in=saved[key], stats_in=counts.get(key)))
+    out.sort(key=lambda g: sheets.game_sort_key(g), reverse=True)
+    return out[:12]
+
+
+# ---------------------------------------------------------------------------
+# Who still owes stats (board tracker + reminder emails)
+# ---------------------------------------------------------------------------
+REMIND_DAYS = 14          # only nudge about games from the last two weeks
+
+
+def stats_tracker(today=None):
+    """One entry per team with a manager: the manager, their email, and every
+    game already played in the last REMIND_DAYS days with its status:
+    'stats' (entered), 'lineup' (lineup saved, stats missing) or 'none'
+    (the portal wasn't used for that game).
+    Returns [{division, team, manager, email, games:[{label, status}]}]."""
+    today = today or datetime.datetime.now(sheets._EASTERN).date()
+    try:
+        exact, loose = sheets._email_lookup()
+    except Exception:
+        exact, loose = {}, {}
+    out = []
+    for t in manager_teams():
+        div, team = t["division"], t["team"]
+        saved, counts = saved_game_keys(team), saved_stat_counts(team)
+        games = []
+        for g in team_games(div, team, today=today, earlier=True):
+            k = sheets.game_sort_key(g)
+            if k[0] != 0 or (today - k[1].date()).days > REMIND_DAYS:
+                continue
+            key = game_key(div, g)
+            status = "stats" if counts.get(key) else ("lineup" if key in saved else "none")
+            games.append({"label": "%s%s%s vs. %s" % (g.get("dow") or "", ", " if g.get("dow") else "",
+                                                       g.get("date"), g.get("opponent")),
+                          "status": status, "token": g["token"]})
+        mgr = t["managers"][0]["name"]
+        out.append({"division": div, "team": team, "manager": mgr,
+                    "email": sheets._find_email(mgr, exact, loose), "games": games})
+    return out
+
+
+def reminder_targets(tracker=None):
+    """The managers who would get a nudge: they set a lineup for a recent game
+    (so they are using the portal) but haven't entered its stats, and we have
+    an email address for them."""
+    out = []
+    for e in tracker if tracker is not None else stats_tracker():
+        owed = [g for g in e["games"] if g["status"] == "lineup"]
+        if owed:
+            out.append(dict(e, owed=owed))
+    return out
+
+
+def reminder_message(target, base_url):
+    """(subject, body) of the nudge for one manager."""
+    games = "\n".join("  • " + g["label"] for g in target["owed"])
+    first = target["manager"].split()[0] if target["manager"] else "Coach"
+    subject = "JSSA: stats for %s's recent game%s" % (
+        target["team"], "s" if len(target["owed"]) > 1 else "")
+    body = (
+        "Hi %s,\n\n"
+        "You set the lineup for these %s games, but the stats haven't been entered yet:\n\n"
+        "%s\n\n"
+        "It only takes a few minutes. If you're short on time, just fill in AB and H "
+        "(at-bats and hits) for each player — that's all the batting averages need.\n\n"
+        "Sign in here: %s/manager\n\n"
+        "Or hand it off: on the \"Team Stats\" page you can make a private scorekeeper "
+        "link for a spouse or a player who'd enjoy keeping the book.\n\n"
+        "Thanks for helping the league leaders get started!\n"
+        "— Jupiter Senior Softball Association\n"
+    ) % (first, target["team"], games, base_url.rstrip("/"))
+    return subject, body
+
+
+def send_reminders(base_url):
+    """Email every manager in reminder_targets(). Honors the same email switches
+    as the weather cancellations (Emails Enabled, test mode). Returns
+    {'sent': n, 'no_email': [teams], 'failed': [teams], 'note': str}."""
+    out = {"sent": 0, "no_email": [], "failed": [], "note": ""}
+    st = sheets.cancellation_settings()
+    if not st.get("emails_enabled"):
+        out["note"] = 'Emails are switched off in the "Cancellation Settings" tab.'
+        return out
+    if not st.get("sender_url"):
+        out["note"] = 'No sender address is set up yet in the "Cancellation Settings" tab.'
+        return out
+    test_to = st.get("test_address", "") if st.get("test_mode") else ""
+    for t in reminder_targets():
+        if not t["email"]:
+            out["no_email"].append(t["team"])
+            continue
+        subject, body = reminder_message(t, base_url)
+        res = sheets._post_to_sender(st["sender_url"], subject, body, [t["email"]], test_to)
+        if res.get("sent"):
+            out["sent"] += int(res["sent"])
+        else:
+            out["failed"].append(t["team"])
+    if test_to:
+        out["note"] = "Test mode is on, so everything went to %s instead of the managers." % test_to
+    return out

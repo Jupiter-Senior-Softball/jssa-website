@@ -107,3 +107,10 @@ search engines. It is not secret, but it contains no real information; send the
 link to managers so they can see what the page will look like. The data is the
 same on every visit. It runs through the same code as the real page, so it shows
 exactly the layout and rules (ties, qualifying at-bats) the real one will use.
+
+## Making stats entry easy (scorekeeper link, tracker, reminders)
+- **Only AB and H are needed.** Every other box is optional; a blank box counts as 0. The form jumps to the next box after each digit (Enter also moves on).
+- **Scorekeeper link.** On the manager's *Team Stats* page, "Make a scorekeeper link" creates one private link per team (stored in the **Scorekeeper Links** tab, created automatically). It opens only that team's finished games and the stats form. "Make a new link" replaces it; "Turn it off" removes it. To cut one off yourself, delete its row in the tab.
+- **Game Stats Tracker** (Admin dashboard → Fall and Winter League Management): lists each team's games from the last two weeks as *Stats in*, *Stats missing* or *Portal not used*.
+- **Reminder emails.** The tracker's "Email these reminders" button emails only managers who set a lineup but haven't entered stats, listing just their own games. It uses the same sender, "Emails Enabled" switch and test mode as the weather emails. Nothing is sent unless you press the button. (Sending automatically every morning would need a scheduled job on Render — not set up.)
+- **Undo:** none of this changes existing data. Reverting the pull request removes the features; the extra sheet tab can stay or be deleted.

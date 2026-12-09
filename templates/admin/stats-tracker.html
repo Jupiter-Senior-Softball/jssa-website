@@ -1,0 +1,57 @@
+{% extends "page_base.html" %}
+{% block doctitle %}Game Stats Tracker{% endblock %}
+{% block eyebrow %}Admin{% endblock %}
+{% block sub %}<p class="sub">Which teams have entered stats for their games in the last two weeks &mdash; and a one-tap nudge for the managers who haven't.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .adminbar{margin-bottom:16px}.adminbar a{font-weight:600}
+  .msg{border-radius:12px;padding:14px 18px;margin-bottom:16px;font-weight:600;background:#e8f6ee;border:1px solid #bfe3cd;color:#1a7f4b}
+  .msg.warn{background:#fff8e6;border-color:#f3e2b3;color:#7a5b12}
+  .team{border:1px solid var(--line);border-left:8px solid var(--blue);border-radius:14px;background:#fff;padding:16px 20px;margin-bottom:14px}
+  .team h3{margin:0 0 2px;font-family:var(--display);color:var(--navy)}
+  .who{color:var(--muted);margin:0 0 10px}
+  .g{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+  .s{font-weight:700;border-radius:999px;padding:3px 12px;white-space:nowrap}
+  .s.stats{background:#e8f6ee;color:#1a7f4b}.s.lineup{background:#fff8e6;color:#7a5b12}.s.none{background:#eef1f7;color:#55607a}
+  .remind{border:2px solid var(--line);border-radius:14px;background:#fff;padding:18px 22px;margin:22px 0}
+</style>
+<p class="adminbar"><a href="{{ url_for('admin_dashboard') }}">← Back to the dashboard</a></p>
+{% if error %}<div class="msg warn">Couldn't load the tracker: {{ error }}</div>{% endif %}
+{% if result %}
+  <div class="msg{% if result.failed or result.no_email or result.sent == 0 %} warn{% endif %}" role="status">
+    {{ result.sent }} reminder{{ "" if result.sent == 1 else "s" }} sent.
+    {% if result.note %}{{ result.note }}{% endif %}
+    {% if result.no_email %} No email address on file for: {{ result.no_email|join(", ") }}.{% endif %}
+    {% if result.failed %} Couldn't send to: {{ result.failed|join(", ") }}.{% endif %}
+  </div>
+{% endif %}
+
+<div class="remind">
+  <h2 style="margin:0 0 6px;padding:0;border:none;font-size:1.3rem">Send reminders</h2>
+  {% if targets %}
+    <p>These managers set a lineup but haven't entered the stats. A reminder goes to each, listing only their own games:</p>
+    <ul>{% for t in targets %}<li><strong>{{ t.team }}</strong> ({{ t.manager }}) &mdash; {{ t.owed|length }} game{{ "" if t.owed|length == 1 else "s" }}{% if not t.email %} <em>(no email on file)</em>{% endif %}</li>{% endfor %}</ul>
+    <form method="post" action="{{ url_for('admin_stats_remind') }}" onsubmit="return confirm('Email {{ targets|length }} manager(s) now?')">
+      <button class="btn btn-navy" type="submit" style="min-height:56px;font-size:1.1rem">✉ Email these reminders</button>
+    </form>
+    <p style="color:var(--muted);margin:10px 0 0">Uses the same sender and test-mode switches as the weather emails. Managers who never used the portal aren't nagged.</p>
+  {% else %}
+    <p style="margin:0">Nobody needs a reminder right now. 🎉</p>
+  {% endif %}
+</div>
+
+{% for t in tracker %}
+  <div class="team">
+    <h3>{{ t.team }} <small style="font-weight:600;color:var(--muted)">· {{ t.division }}</small></h3>
+    <p class="who">Manager: {{ t.manager }}</p>
+    {% for g in t.games %}
+      <div class="g"><span>{{ g.label }}</span>
+        <span class="s {{ g.status }}">{{ {"stats": "✓ Stats in", "lineup": "Stats missing", "none": "Portal not used"}[g.status] }}</span></div>
+    {% else %}<p style="margin:0;color:var(--muted)">No games in the last two weeks.</p>{% endfor %}
+  </div>
+{% else %}
+  <p>No teams with a marked manager were found.</p>
+{% endfor %}
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('admin_dashboard') }}">← Dashboard</a>{% endblock %}
