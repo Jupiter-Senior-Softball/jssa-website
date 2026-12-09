@@ -80,12 +80,11 @@ POSITIONS = [
     ("2B", "Second base"),
     ("3B", "Third base"),
     ("SS", "Shortstop"),
-    ("SF", "Short fielder (5th infielder)"),
+    ("MF", "Midfielder"),
     ("LF", "Left field"),
     ("LCF", "Left-center field"),
     ("RCF", "Right-center field"),
     ("RF", "Right field"),
-    ("EH", "Extra hitter (bats only)"),
 ]
 POSITION_CODES = [code for code, _ in POSITIONS]
 
@@ -407,6 +406,7 @@ def clean_lineup(division, team, names, positions, statuses):
             continue
         seen.add(k)
         pos = (positions[i] if i < len(positions) else "").strip().upper()
+        pos = {"SF": "MF", "EH": ""}.get(pos, pos)      # older saved lineups
         if pos and pos not in POSITION_CODES:
             problems.append("%s has an unknown position." % name)
             continue
@@ -416,15 +416,9 @@ def clean_lineup(division, team, names, positions, statuses):
     ins = [e for e in entries if e["status"] == "IN"]
     if not ins:
         problems.append("Mark at least one player as playing (IN).")
-    taken = {}
-    for e in ins:
+    for e in ins:        # the same position may be used more than once
         if not e["pos"]:
             warnings.append("%s has no position yet." % e["name"])
-        elif e["pos"] != "EH":
-            taken.setdefault(e["pos"], []).append(e["name"])
-    for pos, who in taken.items():
-        if len(who) > 1:
-            warnings.append("Two players are at %s: %s." % (pos, " and ".join(who)))
     # IN players first (that is the batting order), OUT players after.
     entries = ins + [e for e in entries if e["status"] != "IN"]
     return entries, problems, warnings
