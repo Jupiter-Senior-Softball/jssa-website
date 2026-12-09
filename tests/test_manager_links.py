@@ -109,10 +109,23 @@ check("no sender -> nothing sent", lineups.send_manager_links("x")["sent"] == 0 
 sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": False}
 check("emails off -> nothing sent", lineups.send_manager_links("x")["sent"] == 0 and not sent)
 
-# --- Admin page ------------------------------------------------------------------
+# --- Admin page (needs the board login AND its own password) -----------------------
+PW = {"v": "Some Secret"}
+sheets.manager_links_password = lambda: PW["v"]
 ac = appmod.app.test_client()
-check("admin-only", ac.get("/admin/manager-links").status_code == 302 and ac.post("/admin/manager-links/send").status_code == 302 and ac.post("/admin/manager-links/open", data={"on": "0"}).status_code == 302)
+check("board login required first", ac.get("/admin/manager-links").status_code == 302 and "/admin/login" in ac.get("/admin/manager-links").headers["Location"])
 with ac.session_transaction() as s: s["admin"] = True
+r = ac.get("/admin/manager-links")
+check("a signed-in board member without the extra password is sent to the unlock page", r.status_code == 302 and r.headers["Location"].endswith("/admin/manager-links/unlock"))
+for url in ("/admin/manager-links/create", "/admin/manager-links/send", "/admin/manager-links/open", "/admin/manager-links/new"):
+    check("%s is locked too" % url, ac.post(url, data={"on": "0", "division": "RED", "team": "Aces"}).status_code == 302 and "unlock" in ac.post(url, data={}).headers["Location"])
+page = ac.get("/admin/manager-links/unlock").get_data(as_text=True)
+check("unlock page shows no links", "/manager/t/" not in page and 'type="password"' in page)
+import app as _a
+_a._links_misses.clear()
+check("wrong password is refused", "Incorrect password" in ac.post("/admin/manager-links/unlock", data={"password": "nope"}).get_data(as_text=True) and ac.get("/admin/manager-links").status_code == 302)
+r = ac.post("/admin/manager-links/unlock", data={"password": "  some SECRET "})
+check("right password (case and spaces forgiven, like the board login) unlocks it", r.status_code == 302 and ac.get("/admin/manager-links").status_code == 200)
 html = ac.get("/admin/manager-links").get_data(as_text=True)
 check("admin page lists each team's link and the email buttons", "/manager/t/" + toks["Bolts"] in html and "Email the links" in html and "no email on file" in html and "general sign-in page is ON" in html)
 ac.post("/admin/manager-links/open", data={"on": "0"}); fresh()
@@ -122,6 +135,19 @@ r = ac.post("/admin/manager-links/new", data={"division": "RED", "team": "Bolts"
 check("admin can replace one team's link", lineups.team_link_token("Bolts") != toks["Bolts"])
 ac.post("/admin/manager-links/new", data={"division": "RED", "team": "Nope"})
 check("unknown team is refused", not any(r[2] == "Nope" for r in rows))
+with ac.session_transaction() as s: s["links_ok_at"] = 1          # unlocked long ago
+check("the unlock expires after a while", ac.get("/admin/manager-links").status_code == 302)
+other = appmod.app.test_client()
+with other.session_transaction() as s: s["admin"] = True
+check("a different board member's browser is locked", other.get("/admin/manager-links").status_code == 302)
+_a._links_misses.clear()
+PW["v"] = ""
+check("no password set -> locked for everyone, with instructions", "Manager Links Password" in other.get("/admin/manager-links/unlock").get_data(as_text=True)
+      and other.post("/admin/manager-links/unlock", data={"password": ""}).status_code == 200 and other.get("/admin/manager-links").status_code == 302)
+PW["v"] = "Some Secret"; _a._links_misses.clear()
+for i in range(5): other.post("/admin/manager-links/unlock", data={"password": "bad%d" % i})
+check("five wrong tries locks it briefly, even for the right password", "Too many tries" in other.post("/admin/manager-links/unlock", data={"password": "Some Secret"}).get_data(as_text=True) and other.get("/admin/manager-links").status_code == 302)
 sheets.get_portal_links = lambda: []; sheets.is_configured = lambda: True; sheets.list_notices = lambda: []
-check("dashboard links to it", "/admin/manager-links" in ac.get("/admin").get_data(as_text=True))
+dash = ac.get("/admin").get_data(as_text=True)
+check("dashboard still has the tile (the page itself is locked)", "/admin/manager-links" in dash and "/manager/t/" not in dash)
 print("ALL PASSED")

@@ -1,0 +1,26 @@
+{% extends "page_base.html" %}
+{% block doctitle %}Manager Private Links{% endblock %}
+{% block eyebrow %}Admin · Private{% endblock %}
+{% block sub %}<p class="sub">This page holds each manager's private sign-in link, so it has its own password.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  form{max-width:420px}
+  label{display:block;font-family:var(--display);font-weight:700;color:var(--navy);margin-bottom:8px;font-size:1.1rem}
+  input[type=password]{width:100%;font:inherit;font-size:1.15rem;padding:15px 16px;border:2px solid var(--line);border-radius:12px;margin-bottom:20px}
+  .err{background:var(--red-tint);color:#b3151b;border-radius:12px;padding:14px 16px;margin-bottom:20px;font-weight:600}
+  .note{background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:12px;padding:16px 18px}
+</style>
+{% if not configured %}
+  <div class="note">This page is locked, because no password has been set for it yet. To set one, add a row named <strong>Manager Links Password</strong> (with the password in the next column) to the <strong>Site Settings</strong> tab of the website control sheet.</div>
+{% else %}
+  {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+  <form method="post">
+    <label for="password">Manager links password</label>
+    <input type="password" id="password" name="password" autocomplete="off" autofocus required>
+    <button class="btn btn-navy" type="submit" style="min-height:56px;font-size:1.1rem">Unlock</button>
+  </form>
+{% endif %}
+<p style="margin-top:24px"><a href="{{ url_for('admin_dashboard') }}">← Back to the dashboard</a></p>
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('admin_dashboard') }}">← Dashboard</a>{% endblock %}

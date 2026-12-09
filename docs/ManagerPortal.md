@@ -112,3 +112,6 @@ Admin dashboard → **Manager Private Links**. Each team with a manager gets a s
 
 ## Manager guide
 `/manager/guide` is a plain-language, six-step how-to (sign in, set lineup, print, enter stats, team stats and privacy, share links / scorekeeper). It needs no sign-in and shows no team information. It's linked from the link email (which also carries a four-step summary), the sign-in page and the games list. To change the wording, edit `templates/manager/guide.html`.
+
+## The Manager Private Links page has its own password
+Board members can sign in to the admin area but can't open **Manager Private Links** (which shows every team's link and can email them) without a second password. Set it yourself, outside the code: in the **Site Settings** tab of the website control sheet add a row **Manager Links Password** with the password in the next column (the same place as the Admin Password row; capitals and spaces don't matter). Until that row exists the page is locked for everyone. Unlocking lasts 30 minutes, and five wrong tries lock it for 15 minutes. The links are also stored in the **Manager Links** tab of that sheet, which you can read there at any time.

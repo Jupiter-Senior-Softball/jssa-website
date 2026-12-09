@@ -950,6 +950,14 @@ def admin_password():
     return _password("admin password")
 
 
+def manager_links_password():
+    """The extra password for the Manager Private Links page ('Manager Links
+    Password' row on the Site Passwords tab of the PRIVATE control sheet, like
+    the Admin Password row). Empty if the row is missing: the page then stays
+    locked for everyone, so board members can never see the links by accident."""
+    return _password("manager links password")
+
+
 def divisions_password():
     """RETIRED: Member Division Assignments used to need this second password
     ('Divisions Password' row on the control sheet). The page is now open to
