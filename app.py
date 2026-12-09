@@ -27,6 +27,7 @@ so Tom can change it himself without Render access.
 
 import os
 import hmac
+import time
 import datetime
 import functools
 import re
@@ -1284,6 +1285,45 @@ def _cancel_day(raw):
     return "today", today
 
 
+_LINKS_UNLOCK_SECS = 30 * 60
+_links_misses = {}
+
+
+def links_unlocked(view):
+    """Manager Private Links needs its own password on top of the board login,
+    so ordinary board members can't see (or email) the managers' links."""
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        if time.time() - float(session.get("links_ok_at", 0) or 0) > _LINKS_UNLOCK_SECS:
+            return redirect(url_for("admin_manager_links_unlock"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+@app.route("/admin/manager-links/unlock", methods=["GET", "POST"])
+@login_required
+def admin_manager_links_unlock():
+    pw_on_file = sheets.manager_links_password()
+    error = None
+    if request.method == "POST":
+        ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "?").split(",")[0].strip()
+        now = time.time()
+        misses = [t for t in _links_misses.get(ip, []) if now - t < 15 * 60]
+        _links_misses[ip] = misses
+        if len(misses) >= 5:
+            error = "Too many tries. Please wait about 15 minutes."
+        elif pw_on_file and hmac.compare_digest(
+                _normalize_password(request.form.get("password", "")),
+                _normalize_password(pw_on_file)):
+            session["links_ok_at"] = now
+            return redirect(url_for("admin_manager_links"))
+        else:
+            misses.append(now)
+            error = "Incorrect password."
+    return render_template("admin/manager-links-unlock.html", error=error,
+                           configured=bool(pw_on_file), page_title="Manager Links")
+
+
 def _base_url():
     return (request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
             + "://" + request.host)
@@ -1291,6 +1331,7 @@ def _base_url():
 
 @app.route("/admin/manager-links")
 @login_required
+@links_unlocked
 def admin_manager_links():
     """Each team's private manager sign-in link: see them, make or replace one,
     email every manager their own, and turn the general sign-in page off."""
@@ -1306,6 +1347,7 @@ def admin_manager_links():
 
 @app.route("/admin/manager-links/create", methods=["POST"])
 @login_required
+@links_unlocked
 def admin_manager_links_create():
     try:
         n = lineups.ensure_team_links()
@@ -1317,6 +1359,7 @@ def admin_manager_links_create():
 
 @app.route("/admin/manager-links/new", methods=["POST"])
 @login_required
+@links_unlocked
 def admin_manager_links_new():
     div, team = request.form.get("division", ""), request.form.get("team", "")
     try:
@@ -1331,6 +1374,7 @@ def admin_manager_links_new():
 
 @app.route("/admin/manager-links/send", methods=["POST"])
 @login_required
+@links_unlocked
 def admin_manager_links_send():
     try:
         r = lineups.send_manager_links(_base_url())
@@ -1346,6 +1390,7 @@ def admin_manager_links_send():
 
 @app.route("/admin/manager-links/open", methods=["POST"])
 @login_required
+@links_unlocked
 def admin_manager_links_open():
     on = request.form.get("on") == "1"
     try:
