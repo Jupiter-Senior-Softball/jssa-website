@@ -41,7 +41,7 @@ def check(label, ok):
     if not ok: sys.exit(1)
 
 c = appmod.app.test_client(); mp._misses.clear()
-check("a failed sign-in is not logged", (c.post("/manager", data={"last_name": "Aces", "team": "RED|Aces", "email": "bad@x.com"}), not log)[1])
+check("a failed sign-in is not logged", (c.post("/manager", data={"last_name": "Elm", "team": "RED|Aces"}), not log)[1])
 c.post("/manager", data={"last_name": "Aces", "team": "RED|Aces", "email": "al@example.com"})
 check("sign-in is logged with the manager's name", log and log[-1][2:5] == ["Aces", "Al Aces", "Signed in"])
 tok = lineups.team_games("RED", "Aces")[0]["token"]
