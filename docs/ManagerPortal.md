@@ -130,6 +130,7 @@ On the game-stats page (manager or scorekeeper link) a **"Fill in from a photo o
 - The photo is not stored by the website. Limit: 25 photo reads per team per day, 8 MB per photo.
 - Cost is roughly a few cents per photo. Set a monthly spend limit in the Anthropic console.
 - **Turn it off:** delete (or blank) the Anthropic API Key row. **Undo the feature:** revert the PR (also removes `anthropic` from `requirements.txt`).
+- The reading runs in the background (the page checks for the answer every 2 seconds) because the web server cuts any single request off at about 30 seconds.
 - Server-side model fallbacks are not enabled; a refusal or error shows a friendly "type the numbers in" message.
 
 ## Commissioner link (Tom's private master page)
