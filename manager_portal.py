@@ -601,7 +601,7 @@ def team_stats(ent):
     mine = next((t for t in table if lineups._same_team(t["team"], ent["team"])), None)
     record = lineups.team_record(ent["division"], ent["team"])
     return render_template("manager/team_stats.html", page_title="Team Stats",
-                           ent=ent, rows=rows, total=total,
+                           ent=ent, rows=rows, total=total, stats_ok=lineups.stats_read_ok(),
                            table=table, mine=mine, record=record, plink=plink,
                            send_msg=request.args.get("send"), send_names=request.args.get("names", ""),
                            send_n=request.args.get("n", ""),
