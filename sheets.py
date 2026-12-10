@@ -958,6 +958,12 @@ def manager_links_password():
     return _password("manager links password")
 
 
+def photo_reader_key():
+    """The 'Anthropic API Key' row on the Site Settings tab of the private
+    control sheet. Empty = the photo reader is switched off (button hidden)."""
+    return _password("anthropic api key")
+
+
 def divisions_password():
     """RETIRED: Member Division Assignments used to need this second password
     ('Divisions Password' row on the control sheet). The page is now open to

@@ -31,6 +31,14 @@
   .grid input:focus{outline:3px solid var(--blue);outline-offset:1px}
   .savebar{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
   .savebar .btn{min-height:56px;font-size:1.1rem}
+  .photo{border:2px dashed var(--blue);border-radius:14px;background:#f3f6fb;padding:16px 18px;margin-bottom:18px}
+  .photo h2{margin:0 0 6px;font-size:1.2rem;color:var(--navy)}
+  .photo p{margin:0 0 12px}
+  .srow.filled{border-left-color:#1a7f4b;background:#f4fbf7}
+  .srow.unsure{border-left-color:#d98f00;background:#fffaf0}
+  .srow .chk{display:none;font-weight:700;font-size:.85rem;margin:0 0 8px}
+  .srow.unsure .chk{display:block;color:#7a5b12}
+  .grid input.dim{border-color:#d98f00;background:#fff8e6}
   @media(max-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
 </style>
 
@@ -42,6 +50,15 @@
 <details class="howto" style="margin-bottom:16px"><summary style="cursor:pointer;font-weight:700;color:var(--navy);min-height:44px;display:flex;align-items:center">What do these mean?</summary>
 <strong>AB</strong> at-bats (walks don't count) · <strong>R</strong> runs scored · <strong>H</strong> hits of every kind · <strong>2B / 3B / HR</strong> doubles, triples, home runs (they're <em>also</em> counted in H) · <strong>RBI</strong> runs batted in · <strong>BB</strong> walks.</details>
 
+{% if photo_url %}
+<div class="photo" id="photobox">
+  <h2>📷 Fill in from a photo of your score sheet</h2>
+  <p>Take a clear photo of the sheet with the <strong>totals columns</strong> (AB, R, H, RBI, BB) showing. The numbers are filled in below for you to check &mdash; <strong>nothing is saved until you tap &ldquo;Save game stats.&rdquo;</strong></p>
+  <label class="btn btn-navy" style="cursor:pointer;min-height:56px;font-size:1.1rem">📷 Take or choose a photo
+    <input type="file" id="photofile" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+  <div id="photomsg" class="msg" role="status" style="display:none;margin:14px 0 0"></div>
+</div>
+{% endif %}
 <div class="tot" aria-live="polite"><span>Runs <b id="tr">0</b></span><span>Hits <b id="th">0</b></span><span>Home runs <b id="thr">0</b></span><span>RBI <b id="trbi">0</b></span></div>
 
 <form method="post" action="{{ post_url }}" id="statform">
@@ -51,6 +68,7 @@
     <li class="srow">
       <div class="who"><span class="num" aria-hidden="true">{{ loop.index }}</span>
         <span class="nm">{{ r.name }}{% if r.sub %} <span class="subtag">SUB</span>{% endif %}{% if r.pos %}<em>{{ r.pos }}</em>{% endif %}</span></div>
+      <div class="chk">⚠ Please check this player's numbers against the sheet.</div>
       <input type="hidden" name="name" value="{{ r.name }}">
       <div class="grid">
         {% for key, label in fields %}
@@ -81,6 +99,54 @@
   f.addEventListener('keydown',function(e){
     if(e.key==='Enter'&&e.target.matches&&e.target.matches('.grid input')){e.preventDefault();
       var i=boxes.indexOf(e.target);if(i<boxes.length-1)boxes[i+1].focus()}});
+  // ---- Photo reader -------------------------------------------------------
+  var pf=document.getElementById('photofile');
+  if(pf){
+    var msg=document.getElementById('photomsg');
+    function say(text,cls){msg.style.display='block';msg.className='msg '+cls;msg.textContent=text}
+    function shrink(file){ // keep uploads small and upright
+      return createImageBitmap(file,{imageOrientation:'from-image'}).then(function(bm){
+        var s=Math.min(1,2000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
+        c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);
+        c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+        return new Promise(function(ok,no){c.toBlob(function(b){b?ok(b):no()},'image/jpeg',0.85)});
+      });
+    }
+    function rowFor(name){
+      var hs=f.querySelectorAll('input[name=name]');
+      for(var i=0;i<hs.length;i++){if(hs[i].value===name)return hs[i].closest('.srow')}
+    }
+    pf.addEventListener('change',function(){
+      var file=pf.files&&pf.files[0];if(!file)return;
+      var typed=boxes.some(function(b){return (parseInt(b.value,10)||0)>0});
+      if(typed&&!confirm('This will replace the numbers already on this page. Continue?')){pf.value='';return}
+      say('Reading your photo… this takes about 20–40 seconds. Please wait.','warn');
+      shrink(file).then(function(blob){
+        return fetch({{ photo_url|tojson }},{method:'POST',credentials:'same-origin',
+          headers:{'Content-Type':'image/jpeg','X-CSRF-Token':{{ (csrf_token() if not scorer else '')|tojson }}},body:blob});
+      }).then(function(r){return r.json()}).then(function(d){
+        pf.value='';
+        if(!d.ok){say(d.error||'Sorry, that did not work. You can still type the numbers in.','bad');return}
+        var n=0,check=0;
+        d.rows.forEach(function(rec){
+          var row=rowFor(rec.name);if(!row)return;
+          var any=false;
+          ['ab','r','h','b2','b3','hr','rbi','bb'].forEach(function(k){
+            var inp=row.querySelector('input[data-k='+k+']');
+            if(rec[k]===null||rec[k]===undefined){inp.classList.add('dim');return}
+            inp.value=rec[k];any=true;inp.classList.remove('dim');
+          });
+          row.classList.add(rec.unsure?'unsure':'filled');row.classList.remove(rec.unsure?'filled':'unsure');
+          if(any)n++;if(rec.unsure)check++;
+        });
+        upd();
+        say('Filled in '+n+' players'+(check?' — '+check+' marked in yellow need a closer look':'')+
+          '. Please check every number against your sheet, then tap “Save game stats”. Nothing is saved yet.'+
+          (d.notes?' Note: '+d.notes:''),check?'warn':'good');
+        msg.scrollIntoView({behavior:'smooth',block:'center'});
+      }).catch(function(){pf.value='';say('Could not read the photo (check your signal). You can still type the numbers in.','bad')});
+    });
+  }
   upd();
 })();
 </script>
