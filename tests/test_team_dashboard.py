@@ -53,8 +53,8 @@ check("a game saved with every number at zero is not counted as a game", t["Dorm
 tot_rows, tot = lineups.team_totals("Dormant")
 check("it isn't counted in the team's own season table either", tot["g"] == 0 and not tot_rows)
 check("a zero row inside a real game is kept (that player just didn't bat)", any(r["name"] == "Al Aces" for r in lineups._stat_records(current_only=True)) and t["Aces"]["games"] == 2)
-check("a team with no games shows a dash and no rank", t["Dormant"]["avg"] == "\u2014" and t["Dormant"]["rank"] is None)
-check("the minimum can still be raised", lineups.compute_team_table(lineups._stat_records(current_only=True), ["Bolts"], "RED", min_games=2)[0]["avg"] == "\u2014")
+check("a team with no stats shows .000 and no rank", t["Dormant"]["avg"] == ".000" and t["Dormant"]["rank"] is None and t["Dormant"]["games"] == 0)
+check("the minimum can still be raised", lineups.compute_team_table(lineups._stat_records(current_only=True), ["Bolts"], "RED", min_games=2)[0]["avg"] == ".000")
 check("only that division's teams", set(t) == {"Aces", "Bolts", "Cubs", "Dormant"})
 check("record from final scores (a tie counts as a tie)", lineups.team_record("RED", "Aces") == (1, 0, 1) and lineups.team_record("RED", "Bolts") == (0, 1, 0))
 S(G2, "Cubs", "Aces", "Cy Cub", 4, 1, date=D2) if False else None

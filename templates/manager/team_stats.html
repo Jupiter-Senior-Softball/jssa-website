@@ -72,10 +72,10 @@
     <thead><tr><th>#</th><th class="n">Team</th><th>Team AVG</th><th>Games</th><th>H</th><th>HR</th></tr></thead>
     <tbody>
     {% for x in table %}
-      <tr{% if x.team|lower == ent.team|lower %} class="me"{% endif %}><td>{{ x.rank or "—" }}</td><td class="n">{{ x.team }}</td><td class="avg">{{ x.avg }}</td><td>{{ x.games }}</td><td>{{ x.h if x.shown else "—" }}</td><td>{{ x.hr if x.shown else "—" }}</td></tr>
+      <tr{% if x.team|lower == ent.team|lower %} class="me"{% endif %}><td>{{ x.rank or "—" }}</td><td class="n">{{ x.team }}</td><td class="avg">{{ x.avg }}</td><td>{{ x.games }}</td><td>{{ x.h if x.shown else 0 }}</td><td>{{ x.hr if x.shown else 0 }}</td></tr>
     {% endfor %}
     </tbody></table></div>
-  <p class="fine">Team numbers only &mdash; no other team's individual players are shown. An average appears once a team has {{ min_games }} game{{ '' if min_games == 1 else 's' }} with stats entered; teams whose managers haven't entered stats yet show a dash. These come from the stats managers enter, so they're unofficial.</p>
+  <p class="fine">Team numbers only &mdash; no other team's individual players are shown. An average appears once a team has {{ min_games }} game{{ '' if min_games == 1 else 's' }} with stats entered; teams whose managers haven't entered stats yet show .000. These come from the stats managers enter, so they're unofficial.</p>
 </section>
 
 <section class="blk" id="players"><h2>Your players</h2></section>
