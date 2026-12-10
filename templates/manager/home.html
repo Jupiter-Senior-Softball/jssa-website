@@ -20,6 +20,7 @@
 </style>
 {% if flash %}<div class="saved" role="status">✓ Lineup saved.</div>{% endif %}
 <h2 style="margin-top:0;padding-top:0;border-top:none">{{ ent.team }}</h2>
+<p style="margin:0 0 18px"><a class="btn btn-navy" href="{{ url_for('manager.team_stats') }}" style="min-height:56px;font-size:1.1rem">📊 Team stats &amp; sharing</a></p>
 {% if not roster_count %}<p class="none">We couldn't find a roster for your team yet. Please let the league know.</p>{% endif %}
 {% for g in games %}
   <div class="game">

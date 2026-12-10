@@ -35,12 +35,50 @@
   .msg{border-radius:12px;padding:14px 18px;margin-bottom:16px;font-weight:600}
   .msg.good{background:#e8f6ee;border:1px solid #bfe3cd;color:#1a7f4b}
   .msg.bad{background:var(--red-tint);border:1px solid #f0c9cb;color:#b3151b}
+  .jump{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+  .jump a{min-height:48px;display:inline-flex;align-items:center;padding:0 18px;border:2px solid var(--navy);border-radius:999px;font-family:var(--display);font-weight:700;color:var(--navy);text-decoration:none;background:#fff}
+  .jump a:hover,.jump a:focus{background:var(--navy);color:#fff}
+  .cards{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px}
+  .cards div{flex:1 1 130px;background:var(--blue-tint);border-radius:14px;padding:14px 12px;text-align:center}
+  .cards b{display:block;font-family:var(--display);font-weight:800;font-size:2rem;color:var(--navy);line-height:1.1}
+  .cards span{font-family:var(--display);font-weight:700;font-size:.8rem;letter-spacing:.06em;color:var(--muted)}
+  .st tr.me td{background:#fff3c4;font-weight:800}
+  .fine{color:var(--muted);font-size:.98rem;margin:10px 0 0;line-height:1.5}
+  section.blk{margin-top:30px}
+  section.blk>h2{margin:0 0 8px;padding:0;border:none;font-size:1.4rem}
 </style>
 {% if saved == "ok" %}<div class="msg good" role="status">✓ Saved. The League Leaders list will update within a minute.</div>{% endif %}
 {% if link_msg and link_msg.startswith("made") %}<div class="msg good" role="status">✓ Links are ready below.</div>{% endif %}
 {% if link_msg == "reset" %}<div class="msg good" role="status">✓ New link made. The old one no longer works.</div>{% endif %}
 {% if link_msg == "failed" %}<div class="msg bad" role="alert">Sorry — that could not be done just now. Please try again in a moment.</div>{% endif %}
 {% if saved == "failed" %}<div class="msg bad" role="alert">Sorry — that could not be saved just now. Please try again in a moment.</div>{% endif %}
+<nav class="jump" aria-label="Sections of this page"><a href="#team">Team</a><a href="#players">Players</a><a href="#share">Share</a><a href="#settings">Settings</a></nav>
+
+<section class="blk" id="team">
+  <h2>{{ ent.team }} &mdash; team summary</h2>
+  {% if mine and mine.games %}
+  <div class="cards">
+    <div><b>{{ mine.avg }}</b><span>TEAM BATTING AVG</span></div>
+    <div><b>{{ record[0] }}&ndash;{{ record[1] }}{% if record[2] %}&ndash;{{ record[2] }}{% endif %}</b><span>RECORD</span></div>
+    <div><b>{{ mine.hr }}</b><span>HOME RUNS</span></div>
+    <div><b>{{ mine.r }}</b><span>RUNS (FROM STATS)</span></div>
+    <div><b>{% if mine.rank %}{{ mine.rank }} of {{ ranked }}{% else %}&mdash;{% endif %}</b><span>RANK IN DIVISION</span></div>
+  </div>
+  {% if not mine.shown %}<p class="fine">Your team average shows once you have at least {{ min_games }} games with stats entered ({{ mine.games }} so far).</p>{% endif %}
+  {% else %}<p class="none">No game stats entered yet. Once you save stats for a game, your team's numbers appear here.</p>{% endif %}
+
+  <h3 style="margin:22px 0 8px;font-size:1.2rem;color:var(--navy)">How the {{ ent.division }} division teams compare</h3>
+  <div class="scroll"><table class="st" style="min-width:480px">
+    <thead><tr><th>#</th><th class="n">Team</th><th>Team AVG</th><th>Games</th><th>H</th><th>HR</th></tr></thead>
+    <tbody>
+    {% for x in table %}
+      <tr{% if x.team|lower == ent.team|lower %} class="me"{% endif %}><td>{{ x.rank or "—" }}</td><td class="n">{{ x.team }}</td><td class="avg">{{ x.avg }}</td><td>{{ x.games }}</td><td>{{ x.h if x.shown else "—" }}</td><td>{{ x.hr if x.shown else "—" }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  <p class="fine">Team numbers only &mdash; no other team's individual players are shown. An average appears once a team has {{ min_games }} games with stats entered; teams whose managers haven't entered stats yet show a dash. These come from the stats managers enter, so they're unofficial.</p>
+</section>
+
+<section class="blk" id="players"><h2>Your players</h2></section>
 {% if rows %}
 <div class="scroll"><table class="st">
   <thead><tr><th class="n">Player</th><th>G</th><th>AVG</th>{% for key, label in fields %}<th>{{ label }}</th>{% endfor %}</tr></thead>
@@ -66,6 +104,34 @@
 </form>
 {% endif %}
 
+<section class="links" id="share">
+  <h2>Share the team page with your players</h2>
+  <p>Make one link for your whole team. It opens a simple page, with <strong>no sign-in and no individual player numbers</strong>. Choose what it shows, then paste the link into your team text or email. You can change what it shows, replace the link, or turn it off at any time.</p>
+  {% if share_msg == "made" %}<p style="color:#1a7f4b;font-weight:700">✓ Link created. Copy it and send it to your team.</p>
+  {% elif share_msg == "updated" %}<p style="color:#1a7f4b;font-weight:700">✓ Updated. The same link now shows the new choice.</p>
+  {% elif share_msg == "new" %}<p style="color:#1a7f4b;font-weight:700">✓ New link created. The old one no longer works.</p>
+  {% elif share_msg == "off" %}<p style="color:#1a7f4b;font-weight:700">✓ Team page turned off.</p>
+  {% elif share_msg == "failed" %}<p style="color:#b3151b;font-weight:700">Sorry, that didn't go through. Please try again in a moment.</p>{% endif %}
+  <form method="post" action="{{ url_for('manager.share_make') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label style="display:flex;gap:12px;align-items:center;min-height:54px;font-weight:700;color:var(--navy)"><input type="radio" name="mode" value="team" style="width:26px;height:26px"{% if not share or share.mode == "team" %} checked{% endif %}> Just our team batting average and record</label>
+    <label style="display:flex;gap:12px;align-items:center;min-height:54px;font-weight:700;color:var(--navy)"><input type="radio" name="mode" value="division" style="width:26px;height:26px"{% if share and share.mode == "division" %} checked{% endif %}> Our team average <em style="font-weight:600">and</em> how all the {{ ent.division }} teams compare</label>
+    <button class="btn btn-navy" type="submit" style="margin-top:10px;min-height:56px;font-size:1.1rem">{{ "Save my choice" if share else "Make the team link" }}</button>
+  </form>
+  {% if share %}
+  <div class="lk" style="margin-top:14px"><div class="row">
+    <input type="text" readonly value="{{ base }}/team-page/{{ share.token }}" aria-label="Team page link" onfocus="this.select()">
+    <button type="button" class="copy" onclick="var i=this.parentNode.querySelector('input');i.select();(navigator.clipboard?navigator.clipboard.writeText(i.value):document.execCommand('copy'));this.textContent='Copied ✓';var b=this;setTimeout(function(){b.textContent='Copy'},2000)">Copy</button>
+    <form method="post" action="{{ url_for('manager.share_make') }}" onsubmit="return confirm('Make a new link? The old one will stop working.')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="{{ share.mode }}"><input type="hidden" name="fresh" value="1"><button type="submit" class="new">Make a new link</button></form>
+    <form method="post" action="{{ url_for('manager.share_off') }}" onsubmit="return confirm('Turn the team page off?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button type="submit" class="new">Turn it off</button></form>
+  </div></div>
+  <p class="fine">Each player's own season numbers are separate: use <strong>Private links for your players</strong> below to send them their personal link.</p>
+  {% endif %}
+</section>
+
+<div id="settings"></div>
 <section class="links" id="scorer">
   <h2>Let a helper enter the stats</h2>
   <p>Does a spouse, or a player who loves keeping the book, want to type in the numbers? Make a <strong>scorekeeper link</strong> and send it to them. It opens your team's finished games and the stats form &mdash; <strong>nothing else</strong>: they can't change your lineup, see your sign-in, or touch the privacy choices. If it ever gets passed around, tap <strong>Make a new link</strong> and the old one stops working at once.</p>

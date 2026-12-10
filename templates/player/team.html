@@ -1,0 +1,39 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ owner.team }} · {{ owner.division }} Division{% endblock %}
+{% block sub %}<p class="sub">Your team's season so far. This page is private to the team &mdash; please don't share the link.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .page-main{max-width:820px}
+  .big{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 26px}
+  .big div{flex:1 1 140px;background:var(--blue-tint);border-radius:14px;padding:16px 14px;text-align:center}
+  .big b{display:block;font-family:var(--display);font-weight:800;font-size:2.2rem;color:var(--navy);line-height:1.1}
+  .big span{font-family:var(--display);font-weight:700;font-size:.85rem;letter-spacing:.06em;color:var(--muted)}
+  .scroll{overflow-x:auto}
+  table.st{border-collapse:collapse;width:100%;font-size:1.1rem}
+  .st th,.st td{padding:12px 8px;text-align:center;border-bottom:1px solid var(--line)}
+  .st th{font-family:var(--display);font-size:.85rem;color:var(--muted);background:#f6f8fc}
+  .st td.n,.st th.n{text-align:left;font-weight:700;color:var(--navy)}
+  .st td.avg{font-weight:800;color:var(--navy)}
+  .st tr.me td{background:#fff3c4;font-weight:800}
+  .fine{color:var(--muted);font-size:.98rem;margin-top:18px;line-height:1.55}
+  .none{color:var(--muted);font-size:1.1rem}
+</style>
+{% if mine and mine.games %}
+<div class="big">
+  <div><b>{{ mine.avg }}</b><span>TEAM BATTING AVG</span></div>
+  <div><b>{{ record[0] }}&ndash;{{ record[1] }}{% if record[2] %}&ndash;{{ record[2] }}{% endif %}</b><span>RECORD</span></div>
+  <div><b>{{ mine.hr }}</b><span>HOME RUNS</span></div>
+</div>
+{% if not mine.shown %}<p class="fine">The team average shows once we have at least {{ min_games }} games with stats ({{ mine.games }} so far).</p>{% endif %}
+{% else %}<p class="none">No game stats have been entered yet. Check back after the next game.</p>{% endif %}
+{% if table %}
+<h2 style="margin:26px 0 10px">How the {{ owner.division }} teams compare</h2>
+<div class="scroll"><table class="st">
+  <thead><tr><th>#</th><th class="n">Team</th><th>Team AVG</th><th>Games</th></tr></thead>
+  <tbody>{% for x in table %}<tr{% if x.team|lower == owner.team|lower %} class="me"{% endif %}><td>{{ x.rank or "—" }}</td><td class="n">{{ x.team }}</td><td class="avg">{{ x.avg }}</td><td>{{ x.games }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+<p class="fine">Unofficial: built from the game stats your manager enters. Your own personal numbers are on your private player link.</p>
+{% endblock %}
+{% block footer_btns %}{% endblock %}
