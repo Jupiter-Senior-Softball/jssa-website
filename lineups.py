@@ -434,7 +434,9 @@ def _stat_records(team=None, current_only=False):
     """Saved stat rows as dicts: one team's (team=...) or everyone's. With
     current_only=True, only games that are on the CURRENT schedule count, so
     replacing the schedule for a new season starts the totals fresh with
-    nothing to reset (last season's rows stay in the sheet)."""
+    nothing to reset (last season's rows stay in the sheet). That option is for
+    the season numbers, so it also leaves out a game where one of the team's
+    numbers are ALL zero (stats opened and zeroed out): that isn't a game played."""
     try:
         rows = _read_stat_rows()
     except Exception:
@@ -463,7 +465,18 @@ def _stat_records(team=None, current_only=False):
             v = g(label.lower())
             rec[key] = int(v) if v.isdigit() else 0
         out.append(rec)
+    if current_only:
+        out = drop_empty_games(out)
     return out
+
+
+def drop_empty_games(recs):
+    """Leave out every row of a (team, game) whose numbers are all zero."""
+    total = {}
+    for r in recs:
+        k = (r["division"], sheets._squash(r["team"]), r["game"])
+        total[k] = total.get(k, 0) + sum(r[f] for f, _ in STAT_FIELDS)
+    return [r for r in recs if total[(r["division"], sheets._squash(r["team"]), r["game"])] > 0]
 
 
 def saved_stat_counts(team):

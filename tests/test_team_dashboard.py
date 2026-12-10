@@ -43,10 +43,16 @@ def check(label, ok):
     print(("PASS " if ok else "FAIL ") + label)
     if not ok: sys.exit(1)
 
+# a game that was opened and zeroed out is not a game played
+S(G1, "Dormant", "Aces", "Dee Doe", 0, 0)
 # ---- the maths -------------------------------------------------------------
 t = {x["team"]: x for x in lineups.division_team_table("RED")}
 check("team average = hits / at-bats over all games", t["Aces"]["avg"] == ".438" and t["Aces"]["games"] == 2 and t["Aces"]["h"] == 7 and t["Aces"]["hr"] == 1)
 check("with a 1-game minimum, teams with one game now show an average and rank", t["Bolts"]["avg"] == ".300" and t["Cubs"]["avg"] == "1.000" and t["Cubs"]["rank"] == 1 and t["Aces"]["rank"] == 2 and t["Bolts"]["rank"] == 3)
+check("a game saved with every number at zero is not counted as a game", t["Dormant"]["games"] == 0)
+tot_rows, tot = lineups.team_totals("Dormant")
+check("it isn't counted in the team's own season table either", tot["g"] == 0 and not tot_rows)
+check("a zero row inside a real game is kept (that player just didn't bat)", any(r["name"] == "Al Aces" for r in lineups._stat_records(current_only=True)) and t["Aces"]["games"] == 2)
 check("a team with no games shows a dash and no rank", t["Dormant"]["avg"] == "\u2014" and t["Dormant"]["rank"] is None)
 check("the minimum can still be raised", lineups.compute_team_table(lineups._stat_records(current_only=True), ["Bolts"], "RED", min_games=2)[0]["avg"] == "\u2014")
 check("only that division's teams", set(t) == {"Aces", "Bolts", "Cubs", "Dormant"})
