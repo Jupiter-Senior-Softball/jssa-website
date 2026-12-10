@@ -29,11 +29,12 @@ SCHEMA = {
         "rows": {"type": "array", "items": {
             "type": "object",
             "properties": dict(
-                {"name": {"type": "string"},
-                 "written": {"type": "string"}},
+                {"sheet_name": {"type": "string"},
+                 "written": {"type": "string"},
+                 "name": {"type": "string"}},
                 **{k: {"type": "integer"} for k in FIELDS},
                 unsure={"type": "boolean"}),
-            "required": ["name", "written"] + FIELDS + ["unsure"],
+            "required": ["sheet_name", "written", "name"] + FIELDS + ["unsure"],
             "additionalProperties": False}},
         "notes": {"type": "string"},
     },
@@ -62,17 +63,18 @@ def _prompt(names):
         "area: that means AB 5 and H 4 (at-bats, then hits) even when the big handwriting spills "
         "across the lines between columns. Use that reading unless the header positions clearly "
         "say something else. "
-        "The rows of the sheet are in batting order: row 1 is the first name in the list, row 2 "
-        "the second, and so on. Use names only as a check, because several players often share a "
-        "first name (two Mikes, two Chris), so never match two rows to the same player. "
         "A number at the bottom of a column is the team total: ignore it. "
         "Also read 2B, 3B and HR only if the sheet has totals for them; otherwise use 0. "
         "Hits can never be more than at-bats; if your reading breaks that, re-check the columns. "
-        "Match handwritten names to the list by batting order and first name or initial. "
+        "Match each row of the sheet to a player in the list by the HANDWRITTEN NAME (first name "
+        "or initial, e.g. 'Chris', 'Paul'). Only when two players share a first name use batting "
+        "order to tell them apart. The batting order on the sheet may NOT be the same as the list "
+        "above, so if the names and the order disagree, trust the names and set unsure to true. "
+        "Never match two sheet rows to the same player. "
         "Do NOT add up individual at-bat boxes yourself unless there is no totals column; "
         "if you have to, say so in notes. "
         "Return one row per player in the list above, using the exact name from the list. "
-        "For each row first fill 'written' with exactly what is handwritten for that player and the "
+        "For each row first fill 'sheet_name' with the name as handwritten on the sheet, then 'written' with exactly what is handwritten for that player and the "
         "header it sits under (for example 'AB 4, H 3'), then fill the numbers from it. "
         "If a number is unreadable use -1 and set unsure to true; an empty cell is 0. "
         "Set unsure to true for any row where you are not confident. "
@@ -89,7 +91,8 @@ def _clean(rows, names, notes):
         if not name or name in seen:
             continue
         seen.add(name)
-        rec = {"name": name, "unsure": bool(r.get("unsure"))}
+        rec = {"name": name, "unsure": bool(r.get("unsure")),
+               "sheet_name": str(r.get("sheet_name", ""))[:40], "written": str(r.get("written", ""))[:60]}
         for k in FIELDS:
             v = r.get(k)
             if isinstance(v, bool) or not isinstance(v, int) or v < 0 or v > MAX_VALUE:

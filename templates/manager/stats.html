@@ -36,6 +36,8 @@
   .photo p{margin:0 0 12px}
   .srow.filled{border-left-color:#1a7f4b;background:#f4fbf7}
   .srow.unsure{border-left-color:#d98f00;background:#fffaf0}
+  .srow .seen{display:none;color:var(--muted);font-size:.9rem;margin:0 0 6px}
+  .srow.filled .seen,.srow.unsure .seen{display:block}
   .srow .chk{display:none;font-weight:700;font-size:.85rem;margin:0 0 8px}
   .srow.unsure .chk{display:block;color:#7a5b12}
   .grid input.dim{border-color:#d98f00;background:#fff8e6}
@@ -68,6 +70,7 @@
     <li class="srow">
       <div class="who"><span class="num" aria-hidden="true">{{ loop.index }}</span>
         <span class="nm">{{ r.name }}{% if r.sub %} <span class="subtag">SUB</span>{% endif %}{% if r.pos %}<em>{{ r.pos }}</em>{% endif %}</span></div>
+      <div class="seen"></div>
       <div class="chk">⚠ Please check this player's numbers against the sheet.</div>
       <input type="hidden" name="name" value="{{ r.name }}">
       <div class="grid">
@@ -151,6 +154,7 @@
             if(rec[k]===null||rec[k]===undefined){inp.classList.add('dim');return}
             inp.value=rec[k];any=true;inp.classList.remove('dim');
           });
+          var sn=row.querySelector('.seen');if(sn)sn.textContent='On the sheet I read: '+(rec.sheet_name||'?')+' — '+(rec.written||'?');
           row.classList.add(rec.unsure?'unsure':'filled');row.classList.remove(rec.unsure?'filled':'unsure');
           if(any)n++;if(rec.unsure)check++;
         });
