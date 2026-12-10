@@ -176,6 +176,18 @@ def manager_teams():
     return out
 
 
+def all_teams():
+    """Every team in the league (manager or not): [{division, team}], for the
+    commissioner page."""
+    out = []
+    rosters = sheets.league_season().get("rosters", {})
+    for div in ("RED", "WHITE", "BLUE"):
+        for t in rosters.get(div, []):
+            if t.get("team"):
+                out.append({"division": div, "team": t["team"]})
+    return out
+
+
 def find_manager(last_name, division, team):
     """{division, team, name} when this last name belongs to a player marked as
     manager on that team, else None (the honor system: no password or email).
