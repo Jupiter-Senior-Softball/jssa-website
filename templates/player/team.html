@@ -25,7 +25,7 @@
   <div><b>{{ record[0] }}&ndash;{{ record[1] }}{% if record[2] %}&ndash;{{ record[2] }}{% endif %}</b><span>RECORD</span></div>
   <div><b>{{ mine.hr }}</b><span>HOME RUNS</span></div>
 </div>
-{% if not mine.shown %}<p class="fine">The team average shows once we have at least {{ min_games }} games with stats ({{ mine.games }} so far).</p>{% endif %}
+{% if not mine.shown %}<p class="fine">The team average shows once we have at least {{ min_games }} game{{ '' if min_games == 1 else 's' }} with stats ({{ mine.games }} so far).</p>{% endif %}
 {% else %}<p class="none">No game stats have been entered yet. Check back after the next game.</p>{% endif %}
 {% if table %}
 <h2 style="margin:26px 0 10px">How the {{ owner.division }} teams compare</h2>

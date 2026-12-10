@@ -1303,7 +1303,7 @@ def send_manager_links(base_url):
 # Team batting averages: the team's own dashboard and the division comparison
 # (teams only; no other team's individual player numbers).
 # ---------------------------------------------------------------------------
-TEAM_MIN_GAMES = 2        # a team's average is shown once it has this many games with stats
+TEAM_MIN_GAMES = 1        # a team's average is shown once it has this many games with stats (was 2; 1 while managers get started)
 
 
 def compute_team_table(recs, teams, division, min_games=TEAM_MIN_GAMES):
