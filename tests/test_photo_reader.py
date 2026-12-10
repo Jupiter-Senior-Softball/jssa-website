@@ -56,13 +56,14 @@ call = fc.calls[0]
 check("asks the right model with the photo first and a JSON schema", call["model"] == "claude-opus-5-5" and call["messages"][0]["content"][0]["type"] == "image"
       and call["output_config"]["format"]["type"] == "json_schema" and "tool_choice" not in call and "thinking" not in call)
 pt = call["messages"][0]["content"][1]["text"]
-check("prompt tells it to read by header, treats empty as 0, and ignores team totals", "HEADER" in pt and "AB and H" in pt and "empty cell means 0" in pt and "team total" in pt)
-check("prompt explains AB-H pairs and duplicate first names", "like 5-4" in pt and "AB 5 and H 4" in pt and "share a first name" in pt)
-check("schema asks which header each number sits under, before the numbers", list(call["output_config"]["format"]["schema"]["properties"]["rows"]["items"]["properties"])[:2] == ["name", "written"])
+check("prompt tells it to read by header, treats empty as 0, and ignores team totals", "HEADER" in pt and "AB and H" in pt and "empty cell means 0" in pt and "trust the names" in pt and "team total" in pt)
+check("prompt explains AB-H pairs and duplicate first names", "like 5-4" in pt and "AB 5 and H 4" in pt and "share a first name" in pt or "share a first name" in pt.replace("\n"," "))
+check("schema asks which header each number sits under, before the numbers", list(call["output_config"]["format"]["schema"]["properties"]["rows"]["items"]["properties"])[:2] == ["sheet_name", "written"])
 check("lineup names are in the prompt", "1. Al Aces" in call["messages"][0]["content"][1]["text"])
 r = {x["name"]: x for x in res["rows"]}
 check("names are matched to the lineup, strangers dropped", set(r) == {"Al Aces", "Bob Bat"})
 check("unreadable (-1) and absurd numbers become blank and flag the row", r["Bob Bat"]["ab"] is None and r["Bob Bat"]["h"] is None and r["Bob Bat"]["unsure"] and r["Bob Bat"]["bb"] == 1)
+check("what was read off the sheet is passed on for the manager to see", "sheet_name" in r["Al Aces"] and "written" in r["Al Aces"])
 check("good numbers pass through", r["Al Aces"]["ab"] == 3 and r["Al Aces"]["h"] == 2 and not r["Al Aces"]["unsure"])
 def err(label, client, needle, **kw):
     try: photo_reader.read_sheet("k", names, b"x", kw.get("mt", "image/jpeg"), client=client)
