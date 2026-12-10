@@ -1,0 +1,13 @@
+<div style="background:#fff3c4;border:3px solid #e0a800;border-radius:14px;padding:14px 18px;margin:0 0 18px;color:#16233f">
+  <strong style="font-size:1.15rem">🧪 SAMPLE PAGE &mdash; made-up team and numbers.</strong>
+  Nothing here is real, and nothing you tap is saved. It shows what a manager sees.
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+    <a class="btn btn-ghost" style="min-height:48px" href="{{ url_for('manager.demo_team') }}">📊 Team stats &amp; sharing</a>
+    <a class="btn btn-ghost" style="min-height:48px" href="{{ url_for('manager.demo_player') }}">🧍 What a player sees</a>
+    <a class="btn btn-ghost" style="min-height:48px" href="{{ url_for('manager.demo_shared') }}">👥 The shared team page</a>
+  </div>
+</div>
+<script>
+document.addEventListener('submit',function(e){e.preventDefault();
+  alert('This is only a sample, so nothing was saved or sent. On your real page, this button would do it for your own team.')},true);
+</script>

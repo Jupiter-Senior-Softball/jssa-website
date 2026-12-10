@@ -158,3 +158,13 @@ On the team stats page, **✉️ Email everyone their own link** (above the play
 - Undo: nothing to undo on the site; a sent email can't be recalled, but a player's link can be replaced with **Make a new link**.
 - **Games with every number at zero don't count.** If a manager opens a game's stats and saves them all as zero (or zeroes them out later), the team table, the dashboard, the leaders and each player's page leave that game out until real numbers are saved. A zero row for one player inside a real game is kept. (`drop_empty_games` in `lineups.py`.)
 - **A failed read never looks like "no stats."** If Google Sheets can't be read for a moment (or the schedule hasn't loaded), the stats pages keep showing the last numbers they read, and the team stats page shows a red note that the numbers may be slightly out of date. Before this, a failed read quietly showed every team at zero. (`_stat_records` / `stats_read_ok` in `lineups.py`.)
+
+## Sample pages for managers (`/manager/demo`)
+
+Public, no sign-in, noindex pages that show what a manager and a player see, using a **made-up team ("Demo Dolphins") and made-up numbers** from `demo_data.py`. Nothing is read from or written to the Google Sheets, and every button just says "This is only a sample, so nothing was saved or sent."
+
+- `/manager/demo` — the Team Stats & sharing page
+- `/manager/demo/player` — a player's own stats page
+- `/manager/demo/team-page` — the shared team page
+
+To change the sample, edit `demo_data.py`. To remove it, delete the `demo_*` routes in `manager_portal.py`. Test: `tests/test_demo_page.py`.

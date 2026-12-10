@@ -225,6 +225,40 @@ def commissioner_open(code):
     abort(404)
 
 
+# ---------------------------------------------------------------------------
+# Sample pages (made-up team and numbers; no sign-in, nothing is read or saved)
+# ---------------------------------------------------------------------------
+def _demo_base():
+    return (request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
+            + "://" + request.host + "/manager/demo")
+
+
+def _demo(template, ctx):
+    resp = make_response(render_template(template, **ctx))
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp
+
+
+@bp.route("/demo")
+def demo_team():
+    import demo_data
+    return _demo("manager/team_stats.html", demo_data.team_context(_demo_base()))
+
+
+@bp.route("/demo/my-stats/<token>")
+@bp.route("/demo/player")
+def demo_player(token=""):
+    import demo_data
+    return _demo("player/stats.html", demo_data.player_context())
+
+
+@bp.route("/demo/team-page/<token>")
+@bp.route("/demo/team-page")
+def demo_shared(token=""):
+    import demo_data
+    return _demo("player/team.html", demo_data.shared_team_context())
+
+
 @bp.route("/guide")
 def guide():
     """The how-to for managers. Open to anyone with the address (it shows no
