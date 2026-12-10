@@ -1309,7 +1309,7 @@ TEAM_MIN_GAMES = 1        # a team's average is shown once it has this many game
 def compute_team_table(recs, teams, division, min_games=TEAM_MIN_GAMES):
     """Pure maths. `recs` = stat rows (as _stat_records makes them), `teams` = the
     division's team names. Returns [{team, games, ab, h, hr, r, avg, shown, rank}]
-    best average first; teams without enough games come last with avg '—'.
+    best average first; teams without enough games or at-bats come last, unranked, with avg '.000'.
     Subs count for the team they batted for (the row's own team)."""
     rows = []
     for t in teams:
@@ -1319,7 +1319,7 @@ def compute_team_table(recs, teams, division, min_games=TEAM_MIN_GAMES):
         shown = games >= min_games and ab > 0
         rows.append({"team": t, "games": games, "ab": ab, "h": h,
                      "hr": sum(r["hr"] for r in mine), "r": sum(r["r"] for r in mine),
-                     "avg": _avg(h, ab) if shown else "\u2014", "shown": shown,
+                     "avg": _avg(h, ab) if shown else ".000", "shown": shown,
                      "_v": (h / ab) if shown else -1})
     rows.sort(key=lambda x: (-x["_v"], x["team"].lower()))
     rank, last, n = 0, None, 0

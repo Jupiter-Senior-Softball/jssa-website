@@ -47,8 +47,8 @@ def check(label, ok):
 t = {x["team"]: x for x in lineups.division_team_table("RED")}
 check("team average = hits / at-bats over all games", t["Aces"]["avg"] == ".438" and t["Aces"]["games"] == 2 and t["Aces"]["h"] == 7 and t["Aces"]["hr"] == 1)
 check("with a 1-game minimum, teams with one game now show an average and rank", t["Bolts"]["avg"] == ".300" and t["Cubs"]["avg"] == "1.000" and t["Cubs"]["rank"] == 1 and t["Aces"]["rank"] == 2 and t["Bolts"]["rank"] == 3)
-check("a team with no games shows a dash and no rank", t["Dormant"]["avg"] == "\u2014" and t["Dormant"]["rank"] is None)
-check("the minimum can still be raised", lineups.compute_team_table(lineups._stat_records(current_only=True), ["Bolts"], "RED", min_games=2)[0]["avg"] == "\u2014")
+check("a team with no stats shows .000 and no rank", t["Dormant"]["avg"] == ".000" and t["Dormant"]["rank"] is None and t["Dormant"]["games"] == 0)
+check("the minimum can still be raised", lineups.compute_team_table(lineups._stat_records(current_only=True), ["Bolts"], "RED", min_games=2)[0]["avg"] == ".000")
 check("only that division's teams", set(t) == {"Aces", "Bolts", "Cubs", "Dormant"})
 check("record from final scores (a tie counts as a tie)", lineups.team_record("RED", "Aces") == (1, 0, 1) and lineups.team_record("RED", "Bolts") == (0, 1, 0))
 S(G2, "Cubs", "Aces", "Cy Cub", 4, 1, date=D2) if False else None
