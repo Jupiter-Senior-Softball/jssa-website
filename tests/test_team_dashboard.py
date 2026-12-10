@@ -63,10 +63,24 @@ rows = lineups.compute_team_table([dict(game=g, name=n, date="", opponent="", te
         ["T1", "T2", "T3"], "RED")
 check("ties share a rank", [x["rank"] for x in rows] == [1, 1, 3])
 
+# ---- a failed read must never look like "no stats"
+good = lineups._read_stat_rows
+lineups._read_stat_rows = lambda: (_ for _ in ()).throw(RuntimeError("quota"))
+t2 = {x["team"]: x for x in lineups.division_team_table("RED")}
+check("if the sheet can't be read, the last numbers are kept (not zeros)", t2["Aces"]["avg"] == ".438" and t2["Aces"]["games"] == 2)
+check("and the page knows the read failed", lineups.stats_read_ok() is False)
+saved_sched = SEASON["schedule"]
+SEASON["schedule"] = []
+check("an empty/unloaded schedule also keeps the last numbers", {x["team"]: x for x in lineups.division_team_table("RED")}["Aces"]["games"] == 2)
+SEASON["schedule"] = saved_sched
+lineups._read_stat_rows = good
+check("when reads work again everything is fresh and the flag clears", lineups.division_team_table("RED") and lineups.stats_read_ok() is True)
+
 # ---- the manager's page -------------------------------------------------------
 c = appmod.app.test_client(); mp._misses.clear()
 c.post("/manager", data={"last_name": "Aces", "team": "RED|Aces"})
 r = c.get("/manager/stats"); h = r.get_data(as_text=True)
+check("no warning when the stats read fine", "couldn't refresh the stats" not in h)
 check("dashboard shows the team average, the record and the division table", r.status_code == 200 and ".438" in h and "TEAM BATTING AVG" in h and "Bolts" in h and "Cubs" in h)
 check("division table never shows other teams' players or the BLUE division", "Ed Elm" not in h and "Fay Fox" not in h and "Cy Cub" not in h and "Zips" not in h)
 check("navigation chips", all(x in h for x in ('href="#team"', 'href="#players"', 'href="#share"', 'href="#settings"')))

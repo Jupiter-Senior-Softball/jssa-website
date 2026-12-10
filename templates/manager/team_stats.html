@@ -52,6 +52,7 @@
 {% if link_msg == "reset" %}<div class="msg good" role="status">✓ New link made. The old one no longer works.</div>{% endif %}
 {% if link_msg == "failed" %}<div class="msg bad" role="alert">Sorry — that could not be done just now. Please try again in a moment.</div>{% endif %}
 {% if saved == "failed" %}<div class="msg bad" role="alert">Sorry — that could not be saved just now. Please try again in a moment.</div>{% endif %}
+{% if not stats_ok %}<div class="msg bad" role="alert">The website couldn't refresh the stats just now, so the numbers below may be a little out of date. Please reload this page in a minute. Nothing has been lost.</div>{% endif %}
 <nav class="jump" aria-label="Sections of this page"><a href="#team">Team</a><a href="#players">Players</a><a href="#share">Share</a><a href="#settings">Settings</a></nav>
 
 <section class="blk" id="team">

@@ -430,7 +430,35 @@ def save_lineup(division, team, game, entries):
 # ---------------------------------------------------------------------------
 # Game stats (entered after the game) and season totals
 # ---------------------------------------------------------------------------
+class _StatReadError(Exception):
+    """The stats (or the schedule they are checked against) couldn't be read."""
+
+
+_stat_last = {}                 # (team, current_only) -> last good result
+_stat_health = {"ok": True}
+
+
+def stats_read_ok():
+    """False when the most recent stats read failed and older numbers are being shown."""
+    return _stat_health["ok"]
+
+
 def _stat_records(team=None, current_only=False):
+    """Same as _stat_records_fresh, but if the sheet (or the schedule) can't be read
+    just now, show the last numbers that were read instead of pretending nobody has
+    any stats, and remember that the read failed (stats_read_ok)."""
+    k = (str(team).lower() if team is not None else None, bool(current_only))
+    try:
+        out = _stat_records_fresh(team, current_only)
+    except _StatReadError:
+        _stat_health["ok"] = False
+        return list(_stat_last.get(k, []))
+    _stat_health["ok"] = True
+    _stat_last[k] = out
+    return list(out)
+
+
+def _stat_records_fresh(team=None, current_only=False):
     """Saved stat rows as dicts: one team's (team=...) or everyone's. With
     current_only=True, only games that are on the CURRENT schedule count, so
     replacing the schedule for a new season starts the totals fresh with
@@ -440,13 +468,15 @@ def _stat_records(team=None, current_only=False):
     try:
         rows = _read_stat_rows()
     except Exception:
-        return []
+        raise _StatReadError()
     if not rows:
         return []
     keep = None
     if current_only:
         keep = {game_key(g.get("division", ""), g)
                 for g in sheets.league_season().get("schedule", [])}
+        if not keep:
+            raise _StatReadError()          # no schedule loaded: can't tell this season's games
     cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
     read = sheets._row_reader(cols)
     out = []
