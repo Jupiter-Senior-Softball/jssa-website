@@ -596,12 +596,15 @@ def team_stats(ent):
     links = lineups.team_links(ent["team"])
     base = (request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
             + "://" + request.host)
+    plink = lineups.player_link_status(ent["team"], roster, base)
     table = lineups.division_team_table(ent["division"])
     mine = next((t for t in table if lineups._same_team(t["team"], ent["team"])), None)
     record = lineups.team_record(ent["division"], ent["team"])
     return render_template("manager/team_stats.html", page_title="Team Stats",
                            ent=ent, rows=rows, total=total,
-                           table=table, mine=mine, record=record,
+                           table=table, mine=mine, record=record, plink=plink,
+                           send_msg=request.args.get("send"), send_names=request.args.get("names", ""),
+                           send_n=request.args.get("n", ""),
                            ranked=sum(1 for t in table if t["shown"]),
                            min_games=lineups.TEAM_MIN_GAMES,
                            share=lineups.share_info(ent["team"]), share_msg=request.args.get("share"),
@@ -642,6 +645,38 @@ def links_create(ent):
     except Exception:
         return redirect(url_for("manager.team_stats", links="failed") + "#links")
     return redirect(url_for("manager.team_stats", links="made%d" % made) + "#links")
+
+
+_SEND_PER_DAY = 3
+_send_log = {}
+
+
+@bp.route("/stats/links/send", methods=["POST"])
+@manager_required
+def links_send(ent):
+    """Email every player on this team their OWN link (one click). The manager
+    never sees anyone's address; players without one are listed by name."""
+    if not _csrf_ok():
+        abort(400)
+    key = (ent["team"], time.strftime("%Y-%m-%d"))
+    for k in [k for k in _send_log if k[1] != key[1]]:
+        _send_log.pop(k, None)
+    if _send_log.get(key, 0) >= _SEND_PER_DAY:
+        return redirect(url_for("manager.team_stats", send="limit") + "#links")
+    _send_log[key] = _send_log.get(key, 0) + 1
+    roster = [p["name"] for p in lineups.team_roster(ent["division"], ent["team"])]
+    base = (request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
+            + "://" + request.host)
+    try:
+        res = lineups.send_player_links(ent["division"], ent["team"], roster, base, ent["name"])
+        lineups.log_activity(ent["division"], ent["team"], ent["name"], "Emailed player links",
+                             "%d sent" % res["sent"])
+    except Exception:
+        return redirect(url_for("manager.team_stats", send="failed") + "#links")
+    if res["note"] and not res["sent"] and not res["no_email"] and not res["failed"]:
+        return redirect(url_for("manager.team_stats", send="off", names=res["note"]) + "#links")
+    return redirect(url_for("manager.team_stats", send="done", n=res["sent"],
+                            names=", ".join(res["no_email"] + res["failed"]) + ("|" + res["note"] if res["note"] else "")) + "#links")
 
 
 @bp.route("/stats/links/reset", methods=["POST"])

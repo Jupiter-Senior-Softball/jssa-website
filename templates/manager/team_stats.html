@@ -160,14 +160,28 @@
 <section class="links" id="links">
   <h2>Private links for your players</h2>
   <p>Each player can have their own private page showing <strong>only their own</strong> stats &mdash; no one else's. Create the links, then send each player <em>only their own</em> link (a text or email works well). Anyone who has a link can see that one player's numbers, so if a link gets passed around, tap <strong>Make a new link</strong> and the old one stops working at once.</p>
+  {% if send_msg == "done" %}<div class="msg good" role="status">✓ Sent to {{ send_n }} player{{ "" if send_n == "1" else "s" }}.{% set parts = send_names.split("|") %}
+    {% if parts[0] %}<br>No email on file (or it didn't go through) for: <strong>{{ parts[0] }}</strong>. Use the Share or Copy buttons below for them.{% endif %}
+    {% if parts|length > 1 and parts[1] %}<br>{{ parts[1] }}{% endif %}</div>
+  {% elif send_msg == "off" %}<div class="msg bad" role="alert">{{ send_names }}</div>
+  {% elif send_msg == "limit" %}<div class="msg bad" role="alert">You've already sent links 3 times today. Please try again tomorrow, or use the Share and Copy buttons below.</div>
+  {% elif send_msg == "failed" %}<div class="msg bad" role="alert">Sorry, that couldn't be sent just now. Nothing was lost; please try again in a moment.</div>{% endif %}
+  {% if plink %}
+  <form method="post" action="{{ url_for('manager.links_send') }}" onsubmit="return confirm('Email each player their own private link now? ({{ plink|selectattr('has_email')|list|length }} of {{ plink|length }} players have an email on file.) Players with no email on file will not get one.')" style="margin:0 0 18px">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-navy" type="submit" style="min-height:56px;font-size:1.1rem">✉️ Email everyone their own link</button>
+    <p class="fine" style="margin-top:8px">We have an email on file for <strong>{{ plink|selectattr('has_email')|list|length }} of {{ plink|length }}</strong> players. Each player gets <em>only their own</em> link. You never see their email addresses. Players with none are marked below.</p>
+  </form>
+  {% endif %}
   {% if links %}
     {% for n in roster %}
       <div class="lk">
-        <div class="who">{{ n }}</div>
+        <div class="who">{{ n }}{% for x in plink if x.name == n and not x.has_email %} <span style="font-weight:600;color:#7a5b12;font-size:.9rem">(no email on file)</span>{% endfor %}</div>
         {% if links.get(n|lower) %}
         <div class="row">
           <input type="text" readonly value="{{ base }}/my-stats/{{ links[n|lower] }}" aria-label="Private link for {{ n }}" onfocus="this.select()">
           <button type="button" class="copy" onclick="var i=this.parentNode.querySelector('input');i.select();(navigator.clipboard?navigator.clipboard.writeText(i.value):document.execCommand('copy'));this.textContent='Copied ✓';var b=this;setTimeout(function(){b.textContent='Copy link'},2000)">Copy link</button>
+          <button type="button" class="copy share" style="display:none" data-n="{{ n }}" data-u="{{ base }}/my-stats/{{ links[n|lower] }}">Share…</button>
           <form method="post" action="{{ url_for('manager.links_reset') }}" onsubmit="return confirm('Make a new link for {{ n|replace("'", "") }}? Their old link will stop working.')">
             <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="player" value="{{ n }}">
             <button type="submit" class="new">Make a new link</button>
@@ -183,5 +197,16 @@
   </form>
 </section>
 {% endif %}
+<script>
+(function(){
+  if(!navigator.share)return;
+  document.querySelectorAll('button.share').forEach(function(b){
+    b.style.display='';
+    b.onclick=function(){navigator.share({title:'Your private {{ ent.team }} stats page',
+      text:'Hi '+b.getAttribute('data-n').split(' ')[0]+', here is your own private stats page for {{ ent.team }} (only your numbers; please keep it to yourself):',
+      url:b.getAttribute('data-u')}).catch(function(){})};
+  });
+})();
+</script>
 {% endblock %}
 {% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('manager.team_home') }}">← Back to my games</a>{% endblock %}

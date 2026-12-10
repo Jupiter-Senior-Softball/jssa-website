@@ -1437,3 +1437,74 @@ def share_owner(token):
         if _same(r["token"], token):
             return dict(r)
     return None
+
+
+# ---------------------------------------------------------------------------
+# Emailing each player their own private link (the manager never sees emails)
+# ---------------------------------------------------------------------------
+def player_link_status(team, roster_names, base_url):
+    """[{name, url, has_email}] for each roster player that has a link. Whether an
+    address is on file is the only thing revealed, never the address itself."""
+    try:
+        exact, loose = sheets._email_lookup()
+    except Exception:
+        exact, loose = {}, {}
+    links = team_links(team)
+    out = []
+    for n in roster_names:
+        tok = links.get(n.lower())
+        if tok:
+            out.append({"name": n, "has_email": bool(sheets._find_email(n, exact, loose)),
+                        "url": "%s/my-stats/%s" % (base_url.rstrip("/"), tok)})
+    return out
+
+
+def player_link_message(name, team, manager, url):
+    first = name.split()[0] if name else "there"
+    subject = "Your private %s stats page" % team
+    body = (
+        "Hi %s,\n\n"
+        "Here is your own private page showing your season stats with %s (JSSA):\n\n"
+        "%s\n\n"
+        "It shows only YOUR numbers, nobody else's, and it updates as game stats are entered. "
+        "There's nothing to sign in to, so please keep the link to yourself and don't forward it. "
+        "Tip: save it to your phone's home screen.\n\n"
+        "Stats are unofficial and come from the score sheets. If a number looks wrong, tell your manager.\n\n"
+        "\u2014 %s, %s\n"
+        "Jupiter Senior Softball Association\n"
+    ) % (first, team, url, manager or "Your manager", team)
+    return subject, body
+
+
+def send_player_links(division, team, roster_names, base_url, manager):
+    """Make any missing links, then email each player ONLY their own link, through
+    the same sender, off-switch and test mode as the other league emails.
+    Returns {'sent': n, 'no_email': [names], 'failed': [names], 'note': str}."""
+    out = {"sent": 0, "no_email": [], "failed": [], "note": ""}
+    st = sheets.cancellation_settings()
+    if not st.get("emails_enabled"):
+        out["note"] = "Emails are switched off right now. Please ask Tom."
+        return out
+    if not st.get("sender_url"):
+        out["note"] = "The league's email sender isn't set up yet. Please ask Tom."
+        return out
+    create_links(division, team, roster_names)
+    try:
+        exact, loose = sheets._email_lookup()
+    except Exception:
+        exact, loose = {}, {}
+    test_to = st.get("test_address", "") if st.get("test_mode") else ""
+    for e in player_link_status(team, roster_names, base_url):
+        addr = sheets._find_email(e["name"], exact, loose)
+        if not addr:
+            out["no_email"].append(e["name"])
+            continue
+        subject, body = player_link_message(e["name"], team, manager, e["url"])
+        res = sheets._post_to_sender(st["sender_url"], subject, body, [addr], test_to)
+        if res.get("sent"):
+            out["sent"] += int(res["sent"])
+        else:
+            out["failed"].append(e["name"])
+    if test_to:
+        out["note"] = "Test mode is on, so every email went to the test address instead of the players."
+    return out
