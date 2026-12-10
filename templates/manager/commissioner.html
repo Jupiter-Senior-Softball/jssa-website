@@ -1,0 +1,27 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}Commissioner{% endblock %}
+{% block sub %}<p class="sub">Tap a team to open its manager pages (games, lineups, stats and the photo reader) just as that manager sees them.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .div{margin:0 0 22px}
+  .div h2{margin:0 0 10px;font-size:1.3rem;color:var(--navy)}
+  .teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .teams a{display:flex;align-items:center;min-height:60px;padding:0 18px;border-radius:12px;background:#fff;
+    border:2px solid var(--line);border-left:10px solid var(--blue);font-family:var(--display);font-weight:700;
+    font-size:1.15rem;color:var(--navy);text-decoration:none}
+  .teams a:focus,.teams a:hover{border-color:var(--navy);border-left-color:var(--navy)}
+  .RED .teams a{border-left-color:#d8262b}.WHITE .teams a{border-left-color:#8a94ab}.BLUE .teams a{border-left-color:#2b5bd0}
+  .note{color:var(--muted)}
+</style>
+{% for d in ("RED","WHITE","BLUE") %}
+  <div class="div {{ d }}"><h2>{{ d }} Division</h2>
+  <div class="teams">
+  {% for t in teams if t.division == d %}
+    <a href="{{ url_for('manager.commissioner_open', code=code, div=t.division, team=t.team) }}">{{ t.team }}</a>
+  {% else %}<span class="note">No teams yet.</span>{% endfor %}
+  </div></div>
+{% endfor %}
+<p class="note">Keep this address private &mdash; anyone who has it can open every team. To change it, edit the Commissioner Link Code row in Site Settings; the old address stops working right away.</p>
+{% endblock %}
+{% block footer_btns %}{% endblock %}

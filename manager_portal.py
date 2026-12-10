@@ -65,6 +65,15 @@ def current_manager():
     s = session.get("mgr")
     if not s:
         return None
+    if s.get("boss"):
+        # Opened from the commissioner page: valid only while that code is current.
+        code = sheets.commissioner_code()
+        if not code or not hmac.compare_digest(code, str(s["boss"])):
+            return None
+        for t in lineups.all_teams():
+            if t["division"] == s.get("div") and lineups._same_team(t["team"], s.get("team", "")):
+                return {"division": t["division"], "team": t["team"], "name": "Commissioner"}
+        return None
     tok = s.get("tok", "")
     if tok:
         # Signed in through a team's private link: the link must still be that
@@ -179,6 +188,42 @@ def link_login(token):
                            fixed_team=team, fixed_div=div, post_url=here)
 
 
+def _boss_code(code):
+    real = sheets.commissioner_code()
+    return bool(real) and hmac.compare_digest(real, str(code))
+
+
+@bp.route("/c/<code>")
+def commissioner(code):
+    """The commissioner's private page: every team, one tap each. The address
+    is the secret (set in the Commissioner Link Code row of Site Settings)."""
+    if _locked():
+        abort(429)
+    if not _boss_code(code):
+        _note_miss()
+        abort(404)
+    resp = make_response(render_template("manager/commissioner.html", page_title="Commissioner",
+                                         teams=lineups.all_teams(), code=code))
+    return _private(resp)
+
+
+@bp.route("/c/<code>/open")
+def commissioner_open(code):
+    if _locked():
+        abort(429)
+    if not _boss_code(code):
+        _note_miss()
+        abort(404)
+    div, team = request.args.get("div", ""), request.args.get("team", "")
+    for t in lineups.all_teams():
+        if t["division"] == div and t["team"] == team:
+            session["mgr"] = {"boss": code, "div": div, "team": team}
+            session.permanent = True
+            lineups.log_activity(div, team, "Commissioner", "Opened as commissioner")
+            return _private(redirect(url_for("manager.team_home")))
+    abort(404)
+
+
 @bp.route("/guide")
 def guide():
     """The how-to for managers. Open to anyone with the address (it shows no
@@ -188,8 +233,11 @@ def guide():
 
 @bp.route("/logout", methods=["POST"])
 def logout():
+    boss = (session.get("mgr") or {}).get("boss", "")
     tok = (session.get("mgr") or {}).get("tok", "")
     session.pop("mgr", None)
+    if boss and _boss_code(boss):
+        return redirect(url_for("manager.commissioner", code=boss))
     if tok and lineups.team_link_owner(tok):
         return redirect(url_for("manager.link_login", token=tok))
     return redirect(url_for("manager.login"))

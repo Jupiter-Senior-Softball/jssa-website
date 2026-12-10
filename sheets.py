@@ -958,6 +958,14 @@ def manager_links_password():
     return _password("manager links password")
 
 
+def commissioner_code():
+    """The secret in the 'Commissioner Link Code' row of Site Settings. The
+    commissioner page is /manager/c/<code>. Too short (under 20 characters) or
+    missing = the page is switched off, so it can never be guessed."""
+    code = _password("commissioner link code")
+    return code if len(code) >= 20 and re.fullmatch(r"[A-Za-z0-9_-]+", code) else ""
+
+
 def photo_reader_key():
     """The 'Anthropic API Key' row on the Site Settings tab of the private
     control sheet. Empty = the photo reader is switched off (button hidden)."""
