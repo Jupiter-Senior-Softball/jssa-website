@@ -121,9 +121,10 @@
       var typed=boxes.some(function(b){return (parseInt(b.value,10)||0)>0});
       if(typed&&!confirm('This will replace the numbers already on this page. Continue?')){pf.value='';return}
       say('Reading your photo… this takes about 20–40 seconds. Please wait.','warn');
-      var started=Date.now();
+      var started=Date.now(),step='preparing the photo';
+      function js(r){if(!r.ok)throw new Error('the website answered '+r.status);return r.json()}
       function poll(job){
-        return fetch({{ photo_url|tojson }}+'/'+job,{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
+        return fetch({{ photo_url|tojson }}+'/'+job,{credentials:'same-origin'}).then(js).then(function(d){
           if(d.working){
             if(Date.now()-started>180000)return {ok:false,error:'The photo reader is taking too long. Please try again, or type the numbers in.'};
             return new Promise(function(ok){setTimeout(ok,2000)}).then(function(){return poll(job)});
@@ -132,9 +133,11 @@
         });
       }
       shrink(file).then(function(blob){
+        step='sending the photo';
         return fetch({{ photo_url|tojson }},{method:'POST',credentials:'same-origin',
           headers:{'Content-Type':'image/jpeg','X-CSRF-Token':{{ (csrf_token() if not scorer else '')|tojson }}},body:blob});
-      }).then(function(r){return r.json()}).then(function(d){
+      }).then(js).then(function(d){
+        step='waiting for the answer';
         return d.job?poll(d.job):d;
       }).then(function(d){
         pf.value='';
@@ -156,7 +159,7 @@
           '. Please check every number against your sheet, then tap “Save game stats”. Nothing is saved yet.'+
           (d.notes?' Note: '+d.notes:''),check?'warn':'good');
         msg.scrollIntoView({behavior:'smooth',block:'center'});
-      }).catch(function(){pf.value='';say('Could not read the photo (check your signal). You can still type the numbers in.','bad')});
+      }).catch(function(e){pf.value='';say('Could not read the photo while '+step+' ('+((e&&e.message)||'unknown problem')+'). You can still type the numbers in.','bad')});
     });
   }
   upd();

@@ -72,7 +72,7 @@ resp = lambda code: types.SimpleNamespace(status_code=code, headers={}, request=
 err("refusal gives a friendly message", FakeClient("{}", stop="refusal"), "type the numbers")
 err("bad key says tell Tom", FakeClient(exc=anthropic.AuthenticationError("no", response=resp(401), body=None)), "tell Tom")
 err("rate limit says wait", FakeClient(exc=anthropic.RateLimitError("slow", response=resp(429), body=None)), "busy")
-err("no signal says check signal", FakeClient(exc=anthropic.APIConnectionError(request=req)), "signal")
+err("connection problem is explained and tagged", FakeClient(exc=anthropic.APIConnectionError(request=req)), "couldn't reach the photo reader")
 err("garbage answer is handled", FakeClient("not json"), "wasn't usable")
 err("empty match is handled", FakeClient(json.dumps({"rows": [], "notes": ""})), "couldn't find")
 err("wrong file type refused", FakeClient("{}"), "JPEG", mt="image/gif")

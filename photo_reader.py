@@ -13,6 +13,9 @@ The photo is sent for reading and is not kept by this website.
 
 import base64
 import json
+import logging
+
+log = logging.getLogger(__name__)
 
 MODEL = "claude-opus-5-5"
 MAX_BYTES = 8 * 1024 * 1024
@@ -114,21 +117,26 @@ def read_sheet(api_key, names, image_bytes, media_type, client=None):
                                               "data": base64.b64encode(image_bytes).decode()}},
                 {"type": "text", "text": _prompt(names)}]}],
             output_config={"format": {"type": "json_schema", "schema": SCHEMA}})
-    except anthropic.AuthenticationError:
+    except anthropic.AuthenticationError as e:
+        log.warning('photo reader: AuthenticationError: %s', e)
         raise ReadError("The photo reader's key was rejected. Please tell Tom to check the "
-                        "Anthropic API Key row on the Site Settings sheet.")
-    except anthropic.PermissionDeniedError:
-        raise ReadError("The photo reader isn't allowed to run (account problem). Please tell Tom.")
-    except anthropic.RateLimitError:
-        raise ReadError("The photo reader is busy. Please wait a minute and try again.")
-    except anthropic.APIConnectionError:
-        raise ReadError("Couldn't reach the photo reader. Check your signal and try again.")
+                        "Anthropic API Key row on the Site Settings sheet. [ref: key]")
+    except anthropic.PermissionDeniedError as e:
+        log.warning('photo reader: PermissionDeniedError: %s', e)
+        raise ReadError("The photo reader isn't allowed to run (account problem). Please tell Tom. [ref: permission]")
+    except anthropic.RateLimitError as e:
+        log.warning('photo reader: RateLimitError: %s', e)
+        raise ReadError("The photo reader is busy. Please wait a minute and try again. [ref: rate]")
+    except anthropic.APIConnectionError as e:
+        log.warning('photo reader: APIConnectionError: %s', e)
+        raise ReadError("The website couldn't reach the photo reader just now. Please try again in a minute. [ref: connection]")
     except anthropic.APIStatusError as e:
+        log.warning('photo reader: APIStatusError %s', e)
         code = getattr(e, "status_code", 0)
         if code == 402 or "credit" in str(e).lower():
-            raise ReadError("The photo reader is out of credit. Please tell Tom.")
+            raise ReadError("The photo reader is out of credit. Please tell Tom. [ref: credit]")
         raise ReadError("The photo reader had a problem (code %s). Please try again, "
-                        "or type the numbers in." % code)
+                        "or type the numbers in. [ref: status %s]" % (code, code))
     if getattr(resp, "stop_reason", "") == "refusal":
         raise ReadError("The photo reader couldn't read that picture. Please type the numbers in.")
     text = next((b.text for b in resp.content if getattr(b, "type", "") == "text"), "")
