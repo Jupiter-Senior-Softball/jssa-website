@@ -142,3 +142,10 @@ Switched on by a row **Commissioner Link Code** on the Site Settings tab: any 4+
 - **Change or switch off:** edit or delete the row; the old address stops working at once and any open session is signed out.
 - Not linked anywhere on the website; search engines are told to ignore it.
 - Totals written as a dash pair ("5-4" = 5 AB, 4 H) are understood; rows are matched by batting order first, names second (duplicate first names are common). Photo tips: keep the whole right-hand totals area in the picture (not cut off at the edge), hold the phone straight above the sheet.
+
+## Team dashboard, division comparison and the shared team page
+On **Team stats & sharing** (a button at the top of the managers' games page; the page has jump buttons Team · Players · Share · Settings):
+- **Team summary:** team batting average (all hits ÷ all at-bats), record (from final scores on the schedule), home runs, runs (from the entered stats), and rank in the division.
+- **Division comparison:** every team in the manager's division with its team average, games, hits and home runs. **Team numbers only**: other teams' individual players are never shown. A team's average appears once it has **2 games with stats entered** (`TEAM_MIN_GAMES` in `lineups.py`); until then it shows a dash. Subs count for the team they batted for. Stats are only as complete as what managers enter, so the page says "unofficial".
+- **Share with players:** the manager makes one link for the whole team (`/team-page/<token>`, no sign-in) and chooses what it shows: just the team average and record, or that plus the division comparison. Changing the choice keeps the same link; "Make a new link" replaces it (the old one stops working) and "Turn it off" removes it. It never shows any individual player numbers; each player's own numbers stay on their separate private player link. The tab **Team Share Links** is created in the control sheet the first time.
+- Not built (yet): emailing or texting everyone their links in one click.

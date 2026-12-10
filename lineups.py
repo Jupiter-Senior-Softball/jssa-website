@@ -1297,3 +1297,143 @@ def send_manager_links(base_url):
     if test_to:
         out["note"] = "Test mode is on, so everything went to %s instead of the managers." % test_to
     return out
+
+
+# ---------------------------------------------------------------------------
+# Team batting averages: the team's own dashboard and the division comparison
+# (teams only; no other team's individual player numbers).
+# ---------------------------------------------------------------------------
+TEAM_MIN_GAMES = 2        # a team's average is shown once it has this many games with stats
+
+
+def compute_team_table(recs, teams, division, min_games=TEAM_MIN_GAMES):
+    """Pure maths. `recs` = stat rows (as _stat_records makes them), `teams` = the
+    division's team names. Returns [{team, games, ab, h, hr, r, avg, shown, rank}]
+    best average first; teams without enough games come last with avg '—'.
+    Subs count for the team they batted for (the row's own team)."""
+    rows = []
+    for t in teams:
+        mine = [r for r in recs if r["division"] == division and _same_team(r["team"], t)]
+        games = len({r["game"] for r in mine})
+        ab, h = sum(r["ab"] for r in mine), sum(r["h"] for r in mine)
+        shown = games >= min_games and ab > 0
+        rows.append({"team": t, "games": games, "ab": ab, "h": h,
+                     "hr": sum(r["hr"] for r in mine), "r": sum(r["r"] for r in mine),
+                     "avg": _avg(h, ab) if shown else "\u2014", "shown": shown,
+                     "_v": (h / ab) if shown else -1})
+    rows.sort(key=lambda x: (-x["_v"], x["team"].lower()))
+    rank, last, n = 0, None, 0
+    for x in rows:
+        if not x["shown"]:
+            x["rank"] = None
+        else:
+            n += 1
+            if x["_v"] != last:
+                rank, last = n, x["_v"]
+            x["rank"] = rank
+        x.pop("_v")
+    return rows
+
+
+def division_team_table(division):
+    rosters = sheets.league_season().get("rosters", {})
+    teams = [t.get("team", "") for t in rosters.get(division, []) if t.get("team")]
+    return compute_team_table(_stat_records(current_only=True), teams, division)
+
+
+def team_record(division, team):
+    """(wins, losses, ties) from final scores on the current schedule."""
+    w = l = t = 0
+    for g in sheets.league_season().get("schedule", []):
+        if g.get("division") != division or g.get("called_off"):
+            continue
+        home, away = _same_team(g.get("home"), team), _same_team(g.get("away"), team)
+        if not (home or away):
+            continue
+        try:
+            a, b = int(g.get("score_home")), int(g.get("score_away"))
+        except (TypeError, ValueError):
+            continue
+        mine, theirs = (a, b) if home else (b, a)
+        if mine > theirs:
+            w += 1
+        elif mine < theirs:
+            l += 1
+        else:
+            t += 1
+    return w, l, t
+
+
+# Private "team page" link a manager can hand to the players.
+SHARE_TAB = "Team Share Links"
+SHARE_HEADERS = ["Key", "Division", "Team", "Token", "Mode", "Created"]
+SHARE_MODES = ("team", "division")        # team average only / plus the division comparison
+_share_cache = {"data": None, "ts": 0.0}
+
+
+def _share_key(team):
+    return "share:" + str(team).strip().lower()
+
+
+def _share_records():
+    now = time.time()
+    with sheets._lock:
+        if _share_cache["data"] is not None and now - _share_cache["ts"] < _LINKS_TTL:
+            return _share_cache["data"]
+    try:
+        rows = sheets._control_tab_rows(SHARE_TAB, SHARE_HEADERS, [])
+    except Exception:
+        return _share_cache["data"] or []
+    out = []
+    if rows:
+        cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
+        read = sheets._row_reader(cols)
+        for r in rows[1:]:
+            g = read(r)
+            if g("key").startswith("share:") and g("token") and g("team"):
+                out.append({"division": sheets._norm_div(g("division")), "team": g("team"),
+                            "token": g("token"),
+                            "mode": g("mode") if g("mode") in SHARE_MODES else "team"})
+    with sheets._lock:
+        _share_cache["data"] = out
+        _share_cache["ts"] = now
+    return out
+
+
+def _share_changed():
+    with sheets._lock:
+        _share_cache["ts"] = 0.0
+
+
+def share_info(team):
+    """{token, mode} for this team's shared page, or None."""
+    for r in _share_records():
+        if _same_team(r["team"], team):
+            return {"token": r["token"], "mode": r["mode"]}
+    return None
+
+
+def make_share_link(division, team, mode, new_token=False):
+    """Create the team page link (or change what it shows). A new token is made
+    only the first time or when asked, so changing the content keeps the same link."""
+    mode = mode if mode in SHARE_MODES else "team"
+    old = share_info(team)
+    tok = old["token"] if (old and not new_token) else secrets.token_urlsafe(12)
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    _replace_rows(SHARE_TAB, SHARE_HEADERS, _share_key(team), team,
+                  [[_share_key(team), division, team, tok, mode, stamp]])
+    _share_changed()
+    return tok
+
+
+def turn_off_share_link(team):
+    _replace_rows(SHARE_TAB, SHARE_HEADERS, _share_key(team), team, [])
+    _share_changed()
+
+
+def share_owner(token):
+    token = str(token or "")
+    for r in _share_records():
+        if _same(r["token"], token):
+            return dict(r)
+    return None

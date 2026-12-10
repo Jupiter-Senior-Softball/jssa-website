@@ -596,8 +596,15 @@ def team_stats(ent):
     links = lineups.team_links(ent["team"])
     base = (request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
             + "://" + request.host)
+    table = lineups.division_team_table(ent["division"])
+    mine = next((t for t in table if lineups._same_team(t["team"], ent["team"])), None)
+    record = lineups.team_record(ent["division"], ent["team"])
     return render_template("manager/team_stats.html", page_title="Team Stats",
                            ent=ent, rows=rows, total=total,
+                           table=table, mine=mine, record=record,
+                           ranked=sum(1 for t in table if t["shown"]),
+                           min_games=lineups.TEAM_MIN_GAMES,
+                           share=lineups.share_info(ent["team"]), share_msg=request.args.get("share"),
                            fields=lineups.STAT_FIELDS, roster=roster,
                            hidden=hidden, saved=request.args.get("privacy"),
                            links=links, base=base, link_msg=request.args.get("links"),
@@ -650,6 +657,36 @@ def links_reset(ent):
     except Exception:
         ok = False
     return redirect(url_for("manager.team_stats", links="reset" if ok else "failed") + "#links")
+
+
+@bp.route("/stats/share", methods=["POST"])
+@manager_required
+def share_make(ent):
+    """Create the team page link, change what it shows, or replace the link."""
+    if not _csrf_ok():
+        abort(400)
+    mode = request.form.get("mode", "team")
+    fresh = request.form.get("fresh") == "1"
+    try:
+        had = lineups.share_info(ent["team"])
+        lineups.make_share_link(ent["division"], ent["team"], mode, new_token=fresh)
+        lineups.log_activity(ent["division"], ent["team"], ent["name"], "Team page link", mode)
+    except Exception:
+        return redirect(url_for("manager.team_stats", share="failed") + "#share")
+    msg = "new" if (had and fresh) else ("updated" if had else "made")
+    return redirect(url_for("manager.team_stats", share=msg) + "#share")
+
+
+@bp.route("/stats/share/off", methods=["POST"])
+@manager_required
+def share_off(ent):
+    if not _csrf_ok():
+        abort(400)
+    try:
+        lineups.turn_off_share_link(ent["team"])
+    except Exception:
+        return redirect(url_for("manager.team_stats", share="failed") + "#share")
+    return redirect(url_for("manager.team_stats", share="off") + "#share")
 
 
 @bp.route("/scorekeeper/make", methods=["POST"])
