@@ -121,10 +121,22 @@
       var typed=boxes.some(function(b){return (parseInt(b.value,10)||0)>0});
       if(typed&&!confirm('This will replace the numbers already on this page. Continue?')){pf.value='';return}
       say('Reading your photo… this takes about 20–40 seconds. Please wait.','warn');
+      var started=Date.now();
+      function poll(job){
+        return fetch({{ photo_url|tojson }}+'/'+job,{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
+          if(d.working){
+            if(Date.now()-started>180000)return {ok:false,error:'The photo reader is taking too long. Please try again, or type the numbers in.'};
+            return new Promise(function(ok){setTimeout(ok,2000)}).then(function(){return poll(job)});
+          }
+          return d;
+        });
+      }
       shrink(file).then(function(blob){
         return fetch({{ photo_url|tojson }},{method:'POST',credentials:'same-origin',
           headers:{'Content-Type':'image/jpeg','X-CSRF-Token':{{ (csrf_token() if not scorer else '')|tojson }}},body:blob});
       }).then(function(r){return r.json()}).then(function(d){
+        return d.job?poll(d.job):d;
+      }).then(function(d){
         pf.value='';
         if(!d.ok){say(d.error||'Sorry, that did not work. You can still type the numbers in.','bad');return}
         var n=0,check=0;

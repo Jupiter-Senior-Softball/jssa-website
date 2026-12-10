@@ -31,7 +31,7 @@ def check(label, ok):
     print(("PASS " if ok else "FAIL ") + label)
     if not ok: sys.exit(1)
 
-import json, types, anthropic, photo_reader
+import json, time, types, anthropic, photo_reader
 key = lineups.game_key("RED", g)
 for i, n in enumerate(["Al Aces", "Bob Bat", "Cal Cox"]):
     lstore.append([key, "RED", "Aces", D, "9:00 AM", "Bolts", str(i + 1), n, "P", "IN", "", "t"])
@@ -78,6 +78,15 @@ err("empty match is handled", FakeClient(json.dumps({"rows": [], "notes": ""})),
 err("wrong file type refused", FakeClient("{}"), "JPEG", mt="image/gif")
 
 # --- the endpoints ------------------------------------------------------------
+def result_of(client, resp, base):
+    """Follow a started photo read: poll the result address until it finishes."""
+    j = resp.get_json()
+    if not j.get("job"): return j
+    for _ in range(100):
+        d = client.get(base + "/" + j["job"]).get_json()
+        if not d.get("working"): return d
+        time.sleep(0.05)
+    return {"ok": False, "error": "timeout"}
 KEY = {"v": ""}
 sheets.photo_reader_key = lambda: KEY["v"]
 fake = FakeClient(json.dumps(ROWS))
@@ -95,13 +104,17 @@ import re
 csrf = re.search(r"X-CSRF-Token['\"]?:\s*\"([^\"]+)\"", html).group(1)
 url = stats_url + "/photo"
 check("no CSRF header refused", c.post(url, data=b"x", content_type="image/jpeg").status_code == 400)
-r = c.post(url, data=b"\xff\xd8img", content_type="image/jpeg", headers={"X-CSRF-Token": csrf}); j = r.get_json()
+r = c.post(url, data=b"\xff\xd8img", content_type="image/jpeg", headers={"X-CSRF-Token": csrf})
+check("a photo read starts in the background and answers at once", r.get_json().get("job") and r.get_json()["ok"])
+r = c.post(url, data=b"\xff\xd8img", content_type="image/jpeg", headers={"X-CSRF-Token": csrf}); j = result_of(c, r, url)
 check("photo read returns rows and saves nothing", j["ok"] and len(j["rows"]) == 2 and not sstore)
+check("another team can't fetch that result", appmod.app.test_client().get(url + "/" + r.get_json()["job"]).status_code == 302)
+check("an unknown result address is handled", not c.get(url + "/nope").get_json()["ok"])
 KEY["v"] = ""
 check("switched off -> polite refusal", not c.post(url, data=b"x", content_type="image/jpeg", headers={"X-CSRF-Token": csrf}).get_json()["ok"])
 KEY["v"] = "sk-test"
 photo_reader.read_sheet = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
-check("unexpected crash is turned into a friendly message", "type the numbers" in c.post(url, data=b"x", content_type="image/jpeg", headers={"X-CSRF-Token": csrf}).get_json()["error"])
+check("unexpected crash is turned into a friendly message", "type the numbers" in result_of(c, c.post(url, data=b"x", content_type="image/jpeg", headers={"X-CSRF-Token": csrf}), url)["error"])
 photo_reader.read_sheet = lambda k, n, b, m, client=None: real(k, n, b, m, client=fake)
 mp._photo_log.clear()
 for i in range(mp._PHOTO_PER_DAY):
@@ -111,7 +124,7 @@ mp._photo_log.clear()
 check("another team's session can't use it", appmod.app.test_client().post(url, data=b"x", content_type="image/jpeg", headers={"X-CSRF-Token": csrf}).status_code == 302)
 sc = appmod.app.test_client(); su = "/scorekeeper/scorertoken123/game/%s" % tok
 check("scorekeeper page shows the button", 'id="photofile"' in sc.get(su).get_data(as_text=True))
-check("scorekeeper can read a photo", sc.post(su + "/stats/photo", data=b"x", content_type="image/jpeg").get_json()["ok"])
+check("scorekeeper can read a photo", result_of(sc, sc.post(su + "/stats/photo", data=b"x", content_type="image/jpeg"), su + "/stats/photo")["ok"])
 check("wrong scorekeeper token not found", sc.post("/scorekeeper/nope-nope-nope/game/%s/stats/photo" % tok, data=b"x", content_type="image/jpeg").status_code == 404)
 big = sc.post(su + "/stats/photo", data=b"x" * (photo_reader.MAX_BYTES + 1), content_type="image/jpeg").get_json()
 check("oversize photo refused", not big["ok"] and "too large" in big["error"])

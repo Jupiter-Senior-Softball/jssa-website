@@ -21,6 +21,7 @@ them out within about a minute.
 import functools
 import hmac
 import secrets
+import threading
 import time
 
 from flask import (Blueprint, current_app, make_response, redirect, render_template, request,
@@ -384,6 +385,7 @@ def _stats_view(div, team, game, post_url, back_url, back_label, csrf_ok, scorer
 # ---------------------------------------------------------------------------
 _PHOTO_PER_DAY = 25
 _photo_log = {}
+_photo_jobs = {}
 
 
 def _photo_allowed(div, team):
@@ -420,14 +422,40 @@ def _photo_read(div, team, game, csrf_ok, who):
         return jsonify(ok=False, error="Set the lineup first."), 200
     if not _photo_allowed(div, team):
         return jsonify(ok=False, error="That's enough photo reads for today. Please type the numbers in."), 200
-    try:
-        result = photo_reader.read_sheet(key, names, request.get_data(), request.mimetype)
-    except photo_reader.ReadError as e:
-        return jsonify(ok=False, error=str(e)), 200
-    except Exception:
-        return jsonify(ok=False, error="The photo reader had a problem. Please type the numbers in."), 200
-    lineups.log_activity(div, team, who, "Read score-sheet photo", lineups.game_key(div, game))
-    return jsonify(ok=True, **result), 200
+    # The reading can take longer than the web server allows one request to run
+    # (about 30 seconds), so it happens in the background and the page asks for
+    # the answer every couple of seconds.
+    image, mime = request.get_data(), request.mimetype
+    job = secrets.token_urlsafe(12)
+    now = time.time()
+    for k in [k for k, v in _photo_jobs.items() if now - v["t"] > 900]:
+        _photo_jobs.pop(k, None)
+    _photo_jobs[job] = {"t": now, "who": (div, team), "state": "working"}
+
+    def work():
+        try:
+            result = photo_reader.read_sheet(key, names, image, mime)
+            out = dict(ok=True, **result)
+            lineups.log_activity(div, team, who, "Read score-sheet photo", lineups.game_key(div, game))
+        except photo_reader.ReadError as e:
+            out = dict(ok=False, error=str(e))
+        except Exception:
+            out = dict(ok=False, error="The photo reader had a problem. Please type the numbers in.")
+        _photo_jobs[job].update(state="done", out=out)
+
+    threading.Thread(target=work, daemon=True).start()
+    return jsonify(ok=True, job=job), 200
+
+
+def _photo_poll(div, team, job):
+    from flask import jsonify
+    j = _photo_jobs.get(job)
+    if not j or j["who"] != (div, team):
+        return jsonify(ok=False, error="That photo read has expired. Please try again."), 200
+    if j["state"] != "done":
+        return jsonify(ok=True, working=True), 200
+    _photo_jobs.pop(job, None)
+    return jsonify(j["out"]), 200
 
 
 @bp.route("/game/<token>/stats/photo", methods=["POST"])
@@ -436,6 +464,13 @@ def stats_photo(ent, token):
     game = _game_or_404(ent, token)
     ok = lambda: hmac.compare_digest(str(session.get("mgr_csrf", "")), request.headers.get("X-CSRF-Token", ""))
     return _photo_read(ent["division"], ent["team"], game, ok, ent["name"])
+
+
+@bp.route("/game/<token>/stats/photo/<job>")
+@manager_required
+def stats_photo_result(ent, token, job):
+    _game_or_404(ent, token)
+    return _photo_poll(ent["division"], ent["team"], job)
 
 
 @bp.route("/game/<token>/stats", methods=["GET", "POST"])
@@ -695,6 +730,12 @@ def stats_photo(token, gtoken):
     if game is None:
         abort(404)
     return _photo_read(div, team, game, lambda: True, "Scorekeeper")
+
+
+@scorer_bp.route("/<token>/game/<gtoken>/stats/photo/<job>")
+def stats_photo_result(token, gtoken, job):
+    owner = _scorer_team(token)
+    return _photo_poll(owner["division"], owner["team"], job)
 
 
 @scorer_bp.route("/sw.js")
