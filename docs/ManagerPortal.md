@@ -138,3 +138,4 @@ Switched on by a row **Commissioner Link Code** on the Site Settings tab: any 4+
 - The address is the only secret, so keep it to yourself (text it to your own phone, add to Home Screen).
 - **Change or switch off:** edit or delete the row; the old address stops working at once and any open session is signed out.
 - Not linked anywhere on the website; search engines are told to ignore it.
+- Totals written as a dash pair ("5-4" = 5 AB, 4 H) are understood; rows are matched by batting order first, names second (duplicate first names are common). Photo tips: keep the whole right-hand totals area in the picture (not cut off at the edge), hold the phone straight above the sheet.
