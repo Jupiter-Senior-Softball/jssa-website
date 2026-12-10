@@ -29,12 +29,13 @@ SCHEMA = {
         "rows": {"type": "array", "items": {
             "type": "object",
             "properties": dict(
-                {"sheet_name": {"type": "string"},
+                {"sheet_row": {"type": "integer"},
+                 "sheet_name": {"type": "string"},
                  "written": {"type": "string"},
                  "name": {"type": "string"}},
                 **{k: {"type": "integer"} for k in FIELDS},
                 unsure={"type": "boolean"}),
-            "required": ["sheet_name", "written", "name"] + FIELDS + ["unsure"],
+            "required": ["sheet_row", "sheet_name", "written", "name"] + FIELDS + ["unsure"],
             "additionalProperties": False}},
         "notes": {"type": "string"},
     },
@@ -66,45 +67,67 @@ def _prompt(names):
         "A number at the bottom of a column is the team total: ignore it. "
         "Also read 2B, 3B and HR only if the sheet has totals for them; otherwise use 0. "
         "Hits can never be more than at-bats; if your reading breaks that, re-check the columns. "
-        "Match each row of the sheet to a player in the list by the HANDWRITTEN NAME (first name "
-        "or initial, e.g. 'Chris', 'Paul'). Only when two players share a first name use batting "
-        "order to tell them apart. The batting order on the sheet may NOT be the same as the list "
-        "above, so if the names and the order disagree, trust the names and set unsure to true. "
-        "Never match two sheet rows to the same player. "
+        "Go down the sheet from the top and return one entry for EVERY row that has a player "
+        "written on it, in the order printed on the sheet (sheet_row = the row number printed "
+        "in the NO. column, starting at 1). For each: 'sheet_name' = the name as handwritten; "
+        "'written' = exactly what is handwritten in that row's totals and the header each "
+        "number sits under (for example 'AB 4, H 3'); then fill the numbers from it. "
+        "'name' = the player from the list above that this row is, matched by the handwritten "
+        "name (first name or initial, such as 'Chris' or 'Paul'). If the handwriting is hard to "
+        "read, use the row's position: the sheet is usually in the same batting order as the list. "
+        "If you truly cannot tell who a row is, put an empty string as the name. "
+        "Players sharing a first name (two Mikes) are told apart by batting order. "
+        "Never give two sheet rows the same player. "
         "Do NOT add up individual at-bat boxes yourself unless there is no totals column; "
         "if you have to, say so in notes. "
-        "Return one row per player in the list above, using the exact name from the list. "
-        "For each row first fill 'sheet_name' with the name as handwritten on the sheet, then 'written' with exactly what is handwritten for that player and the "
-        "header it sits under (for example 'AB 4, H 3'), then fill the numbers from it. "
         "If a number is unreadable use -1 and set unsure to true; an empty cell is 0. "
         "Set unsure to true for any row where you are not confident. "
         "Use notes for anything the manager should double-check (short, plain English).")
 
 
+def _num(r, rec):
+    for k in FIELDS:
+        v = r.get(k)
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0 or v > MAX_VALUE:
+            rec[k] = None
+            if v == -1 or v is None:
+                rec["unsure"] = rec["unsure"] or v == -1
+            else:
+                rec["unsure"] = True
+        else:
+            rec[k] = v
+
+
 def _clean(rows, names, notes):
     by = {n.lower(): n for n in names}
-    out, seen = [], set()
-    for r in rows if isinstance(rows, list) else []:
-        if not isinstance(r, dict):
-            continue
+    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+    claimed, leftover, out = set(), [], []
+    # First pass: rows the reader matched to a lineup player by name.
+    for r in rows:
         name = by.get(str(r.get("name", "")).strip().lower())
-        if not name or name in seen:
+        if not name or name in claimed:
+            leftover.append(r)
             continue
-        seen.add(name)
-        rec = {"name": name, "unsure": bool(r.get("unsure")),
+        claimed.add(name)
+        out.append((name, r, False))
+    # Second pass: a row whose name couldn't be matched takes the lineup player at
+    # the same position, if that player is still unclaimed. Always flagged.
+    for r in leftover:
+        i = r.get("sheet_row")
+        if isinstance(i, int) and not isinstance(i, bool) and 1 <= i <= len(names) and names[i - 1] not in claimed:
+            claimed.add(names[i - 1])
+            out.append((names[i - 1], r, True))
+    result = []
+    for name, r, guessed in out:
+        rec = {"name": name, "unsure": bool(r.get("unsure")) or guessed,
                "sheet_name": str(r.get("sheet_name", ""))[:40], "written": str(r.get("written", ""))[:60]}
-        for k in FIELDS:
-            v = r.get(k)
-            if isinstance(v, bool) or not isinstance(v, int) or v < 0 or v > MAX_VALUE:
-                rec[k] = None
-                if v == -1 or v is None:
-                    rec["unsure"] = rec["unsure"] or v == -1
-                else:
-                    rec["unsure"] = True
-            else:
-                rec[k] = v
-        out.append(rec)
-    return {"rows": out, "notes": str(notes or "").strip()[:500]}
+        _num(r, rec)
+        if all(rec[k] is None for k in FIELDS):
+            continue
+        result.append(rec)
+    order = {n: i for i, n in enumerate(names)}
+    result.sort(key=lambda x: order[x["name"]])
+    return {"rows": result, "notes": str(notes or "").strip()[:500]}
 
 
 def read_sheet(api_key, names, image_bytes, media_type, client=None):

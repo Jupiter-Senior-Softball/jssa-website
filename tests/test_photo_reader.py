@@ -56,12 +56,20 @@ call = fc.calls[0]
 check("asks the right model with the photo first and a JSON schema", call["model"] == "claude-opus-5-5" and call["messages"][0]["content"][0]["type"] == "image"
       and call["output_config"]["format"]["type"] == "json_schema" and "tool_choice" not in call and "thinking" not in call)
 pt = call["messages"][0]["content"][1]["text"]
-check("prompt tells it to read by header, treats empty as 0, and ignores team totals", "HEADER" in pt and "AB and H" in pt and "empty cell means 0" in pt and "trust the names" in pt and "team total" in pt)
-check("prompt explains AB-H pairs and duplicate first names", "like 5-4" in pt and "AB 5 and H 4" in pt and "share a first name" in pt or "share a first name" in pt.replace("\n"," "))
-check("schema asks which header each number sits under, before the numbers", list(call["output_config"]["format"]["schema"]["properties"]["rows"]["items"]["properties"])[:2] == ["sheet_name", "written"])
+check("prompt tells it to read by header, treats empty as 0, and ignores team totals", "HEADER" in pt and "AB and H" in pt and "empty cell means 0" in pt and "EVERY row" in pt and "position" in pt and "team total" in pt)
+check("prompt explains AB-H pairs and duplicate first names", "like 5-4" in pt and "AB 5 and H 4" in pt and "sharing a first name" in pt)
+check("schema asks which header each number sits under, before the numbers", list(call["output_config"]["format"]["schema"]["properties"]["rows"]["items"]["properties"])[:2] == ["sheet_row", "sheet_name"])
 check("lineup names are in the prompt", "1. Al Aces" in call["messages"][0]["content"][1]["text"])
 r = {x["name"]: x for x in res["rows"]}
 check("names are matched to the lineup, strangers dropped", set(r) == {"Al Aces", "Bob Bat"})
+# a row whose name can't be matched takes the lineup player in that position, flagged
+fc2 = FakeClient(json.dumps({"rows": [
+    {"sheet_row": 1, "sheet_name": "Al", "written": "AB 3, H 2", "name": "Al Aces", "ab": 3, "r": 0, "h": 2, "b2": 0, "b3": 0, "hr": 0, "rbi": 0, "bb": 0, "unsure": False},
+    {"sheet_row": 2, "sheet_name": "Bo?", "written": "AB 4, H 1", "name": "", "ab": 4, "r": 0, "h": 1, "b2": 0, "b3": 0, "hr": 0, "rbi": 0, "bb": 0, "unsure": False},
+    {"sheet_row": 3, "sheet_name": "Cx", "written": "AB 5, H 3", "name": "Al Aces", "ab": 5, "r": 0, "h": 3, "b2": 0, "b3": 0, "hr": 0, "rbi": 0, "bb": 0, "unsure": False}], "notes": ""}))
+rs = {x["name"]: x for x in photo_reader.read_sheet("k", names, b"x", "image/jpeg", client=fc2)["rows"]}
+check("unmatched row falls back to its position and is flagged", rs["Bob Bat"]["ab"] == 4 and rs["Bob Bat"]["unsure"] and rs["Bob Bat"]["h"] == 1)
+check("a row can't claim a player twice; its position fills the free player", rs["Cal Cox"]["ab"] == 5 and rs["Al Aces"]["ab"] == 3)
 check("unreadable (-1) and absurd numbers become blank and flag the row", r["Bob Bat"]["ab"] is None and r["Bob Bat"]["h"] is None and r["Bob Bat"]["unsure"] and r["Bob Bat"]["bb"] == 1)
 check("what was read off the sheet is passed on for the manager to see", "sheet_name" in r["Al Aces"] and "written" in r["Al Aces"])
 check("good numbers pass through", r["Al Aces"]["ab"] == 3 and r["Al Aces"]["h"] == 2 and not r["Al Aces"]["unsure"])
