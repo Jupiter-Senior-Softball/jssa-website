@@ -122,3 +122,12 @@ Each game with a saved lineup has a **📱 Score live** button (managers' games 
 - Saving **replaces** that game's stats with the page's running totals, so score a game on one device at a time. If stats were already saved, scoring continues from them.
 - The batting order is the saved lineup. A mid-game lineup change isn't supported; use "Skip batter" and fix the stats on the normal stats form afterward.
 - Not a full scorebook: it keeps player stats and runs, not base-by-base diagrams or innings.
+
+## Photo reader (fill in stats from a photo of the score sheet)
+On the game-stats page (manager or scorekeeper link) a **"Fill in from a photo of your score sheet"** box appears **only when** the private control sheet's **Site Settings** tab has a row **Anthropic API Key** (value = the key from console.anthropic.com). No row = no box, nothing changes.
+- The phone shrinks the photo, the site sends it to Anthropic's Claude (`photo_reader.py`, official `anthropic` library) together with the lineup names, and gets back AB/R/H/RBI/BB (2B/3B/HR only if the sheet has them).
+- **It never saves.** Numbers are only filled into the form; unreadable ones are left blank and rows it is unsure of turn yellow. The manager checks and taps "Save game stats".
+- The photo is not stored by the website. Limit: 25 photo reads per team per day, 8 MB per photo.
+- Cost is roughly a few cents per photo. Set a monthly spend limit in the Anthropic console.
+- **Turn it off:** delete (or blank) the Anthropic API Key row. **Undo the feature:** revert the PR (also removes `anthropic` from `requirements.txt`).
+- Server-side model fallbacks are not enabled; a refusal or error shows a friendly "type the numbers in" message.

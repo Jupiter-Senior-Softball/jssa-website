@@ -293,7 +293,7 @@ def _stat_rows_for_form(batters, saved):
     return out
 
 
-def _stats_view(div, team, game, post_url, back_url, back_label, csrf_ok, scorer=False, who=""):
+def _stats_view(div, team, game, post_url, back_url, back_label, csrf_ok, scorer=False, who="", photo_url=""):
     """The stats form, shared by the signed-in manager and the team's private
     scorekeeper link. `csrf_ok` is a function (the scorekeeper link carries its
     own secret in the address instead of a cookie, so there is nothing to forge)."""
@@ -324,8 +324,70 @@ def _stats_view(div, team, game, post_url, back_url, back_label, csrf_ok, scorer
         "manager/stats.html", page_title="Game Stats", ent={"team": team, "division": div},
         game=game, rows=shown, fields=lineups.STAT_FIELDS, problems=problems,
         warnings=warnings, saved_ok=saved_ok, post_url=post_url, back_url=back_url,
-        back_label=back_label, scorer=scorer))
+        back_label=back_label, scorer=scorer,
+        photo_url=photo_url if (photo_url and _photo_ready()) else ""))
     return resp
+
+
+
+# ---------------------------------------------------------------------------
+# Photo reader: a photo of the paper score sheet's totals fills in the stats
+# form. Nothing is saved by this; the manager checks the numbers and saves.
+# ---------------------------------------------------------------------------
+_PHOTO_PER_DAY = 25
+_photo_log = {}
+
+
+def _photo_allowed(div, team):
+    """In-memory daily cap per team (resets on deploy) so a stray loop can't run up a bill."""
+    key = (div, team, time.strftime("%Y-%m-%d"))
+    for k in [k for k in _photo_log if k[2] != key[2]]:
+        _photo_log.pop(k, None)
+    if _photo_log.get(key, 0) >= _PHOTO_PER_DAY:
+        return False
+    _photo_log[key] = _photo_log.get(key, 0) + 1
+    return True
+
+
+def _photo_ready():
+    try:
+        return bool(sheets.photo_reader_key())
+    except Exception:
+        return False
+
+
+def _photo_read(div, team, game, csrf_ok, who):
+    from flask import jsonify
+    import photo_reader
+    if not csrf_ok():
+        return jsonify(ok=False, error="Please sign in again."), 400
+    key = sheets.photo_reader_key() if _photo_ready() else ""
+    if not key:
+        return jsonify(ok=False, error="The photo reader isn't switched on."), 200
+    if (request.content_length or 0) > photo_reader.MAX_BYTES:
+        return jsonify(ok=False, error="That photo is too large. Try again."), 200
+    lineup = lineups.saved_lineup(div, team, game)
+    names = [r["name"] for r in (lineup or []) if r["status"] == "IN"]
+    if not names:
+        return jsonify(ok=False, error="Set the lineup first."), 200
+    if not _photo_allowed(div, team):
+        return jsonify(ok=False, error="That's enough photo reads for today. Please type the numbers in."), 200
+    try:
+        result = photo_reader.read_sheet(key, names, request.get_data(), request.mimetype)
+    except photo_reader.ReadError as e:
+        return jsonify(ok=False, error=str(e)), 200
+    except Exception:
+        return jsonify(ok=False, error="The photo reader had a problem. Please type the numbers in."), 200
+    lineups.log_activity(div, team, who, "Read score-sheet photo", lineups.game_key(div, game))
+    return jsonify(ok=True, **result), 200
+
+
+@bp.route("/game/<token>/stats/photo", methods=["POST"])
+@manager_required
+def stats_photo(ent, token):
+    game = _game_or_404(ent, token)
+    ok = lambda: hmac.compare_digest(str(session.get("mgr_csrf", "")), request.headers.get("X-CSRF-Token", ""))
+    return _photo_read(ent["division"], ent["team"], game, ok, ent["name"])
 
 
 @bp.route("/game/<token>/stats", methods=["GET", "POST"])
@@ -335,7 +397,7 @@ def stats_page(ent, token):
     resp = _stats_view(ent["division"], ent["team"], game,
                        url_for("manager.stats_page", token=token),
                        url_for("manager.team_home"), "← Back to my games", _csrf_ok,
-                       who=ent["name"])
+                       who=ent["name"], photo_url=url_for("manager.stats_photo", token=token))
     if resp is None:
         return redirect(url_for("manager.lineup_page", token=token))
     return resp
@@ -570,10 +632,21 @@ def stats(token, gtoken):
         abort(404)
     resp = _stats_view(div, team, game, url_for("scorer.stats", token=token, gtoken=gtoken),
                        url_for("scorer.home", token=token), "← Back to the game list",
-                       lambda: True, scorer=True, who="Scorekeeper")
+                       lambda: True, scorer=True, who="Scorekeeper",
+                       photo_url=url_for("scorer.stats_photo", token=token, gtoken=gtoken))
     if resp is None:
         return redirect(url_for("scorer.home", token=token))
     return _private(resp)
+
+
+@scorer_bp.route("/<token>/game/<gtoken>/stats/photo", methods=["POST"])
+def stats_photo(token, gtoken):
+    owner = _scorer_team(token)
+    div, team = owner["division"], owner["team"]
+    game = lineups.find_game(div, team, gtoken)
+    if game is None:
+        abort(404)
+    return _photo_read(div, team, game, lambda: True, "Scorekeeper")
 
 
 @scorer_bp.route("/sw.js")
