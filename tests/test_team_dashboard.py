@@ -16,7 +16,8 @@ D2 = (today - datetime.timedelta(days=2)).strftime("%m/%d/%Y")
 P = lambda *n, mgr=(): [{"name": x, "slug": x, "position": "", "last": x.split(" ", 1)[1], "is_manager": x in mgr} for x in n]
 SEASON = {"rosters": {"RED": [{"team": "Aces", "manager": "Al Aces", "players": P("Al Aces", "Bob Bat", mgr=("Al Aces",))},
                               {"team": "Bolts", "manager": "Ed Elm", "players": P("Ed Elm", "Fay Fox", mgr=("Ed Elm",))},
-                              {"team": "Cubs", "manager": "Cy Cub", "players": P("Cy Cub", mgr=("Cy Cub",))}],
+                              {"team": "Cubs", "manager": "Cy Cub", "players": P("Cy Cub", mgr=("Cy Cub",))},
+                              {"team": "Dormant", "manager": "Dee Doe", "players": P("Dee Doe", mgr=("Dee Doe",))}],
                        "BLUE": [{"team": "Zips", "manager": "Zed Zip", "players": P("Zed Zip", mgr=("Zed Zip",))}]},
           "schedule": [{"division": "RED", "date": D, "dow": "", "time": "9:00 AM", "field": "F1", "home": "Aces", "away": "Bolts",
                         "score_home": "5", "score_away": "3", "status": "Final", "called_off": False},
@@ -45,8 +46,10 @@ def check(label, ok):
 # ---- the maths -------------------------------------------------------------
 t = {x["team"]: x for x in lineups.division_team_table("RED")}
 check("team average = hits / at-bats over all games", t["Aces"]["avg"] == ".438" and t["Aces"]["games"] == 2 and t["Aces"]["h"] == 7 and t["Aces"]["hr"] == 1)
-check("a team with too few games shows a dash and no rank", t["Bolts"]["avg"] == "\u2014" and t["Bolts"]["rank"] is None and t["Cubs"]["rank"] is None)
-check("only that division's teams", set(t) == {"Aces", "Bolts", "Cubs"})
+check("with a 1-game minimum, teams with one game now show an average and rank", t["Bolts"]["avg"] == ".300" and t["Cubs"]["avg"] == "1.000" and t["Cubs"]["rank"] == 1 and t["Aces"]["rank"] == 2 and t["Bolts"]["rank"] == 3)
+check("a team with no games shows a dash and no rank", t["Dormant"]["avg"] == "\u2014" and t["Dormant"]["rank"] is None)
+check("the minimum can still be raised", lineups.compute_team_table(lineups._stat_records(current_only=True), ["Bolts"], "RED", min_games=2)[0]["avg"] == "\u2014")
+check("only that division's teams", set(t) == {"Aces", "Bolts", "Cubs", "Dormant"})
 check("record from final scores (a tie counts as a tie)", lineups.team_record("RED", "Aces") == (1, 0, 1) and lineups.team_record("RED", "Bolts") == (0, 1, 0))
 S(G2, "Cubs", "Aces", "Cy Cub", 4, 1, date=D2) if False else None
 rows = lineups.compute_team_table([dict(game=g, name=n, date="", opponent="", team=tm, division="RED", ab=a, h=h, r=0, b2=0, b3=0, hr=0, rbi=0, bb=0)

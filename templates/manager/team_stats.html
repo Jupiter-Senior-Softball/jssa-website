@@ -64,7 +64,7 @@
     <div><b>{{ mine.r }}</b><span>RUNS (FROM STATS)</span></div>
     <div><b>{% if mine.rank %}{{ mine.rank }} of {{ ranked }}{% else %}&mdash;{% endif %}</b><span>RANK IN DIVISION</span></div>
   </div>
-  {% if not mine.shown %}<p class="fine">Your team average shows once you have at least {{ min_games }} games with stats entered ({{ mine.games }} so far).</p>{% endif %}
+  {% if not mine.shown %}<p class="fine">Your team average shows once you have at least {{ min_games }} game{{ '' if min_games == 1 else 's' }} with stats entered ({{ mine.games }} so far).</p>{% endif %}
   {% else %}<p class="none">No game stats entered yet. Once you save stats for a game, your team's numbers appear here.</p>{% endif %}
 
   <h3 style="margin:22px 0 8px;font-size:1.2rem;color:var(--navy)">How the {{ ent.division }} division teams compare</h3>
@@ -75,7 +75,7 @@
       <tr{% if x.team|lower == ent.team|lower %} class="me"{% endif %}><td>{{ x.rank or "—" }}</td><td class="n">{{ x.team }}</td><td class="avg">{{ x.avg }}</td><td>{{ x.games }}</td><td>{{ x.h if x.shown else "—" }}</td><td>{{ x.hr if x.shown else "—" }}</td></tr>
     {% endfor %}
     </tbody></table></div>
-  <p class="fine">Team numbers only &mdash; no other team's individual players are shown. An average appears once a team has {{ min_games }} games with stats entered; teams whose managers haven't entered stats yet show a dash. These come from the stats managers enter, so they're unofficial.</p>
+  <p class="fine">Team numbers only &mdash; no other team's individual players are shown. An average appears once a team has {{ min_games }} game{{ '' if min_games == 1 else 's' }} with stats entered; teams whose managers haven't entered stats yet show a dash. These come from the stats managers enter, so they're unofficial.</p>
 </section>
 
 <section class="blk" id="players"><h2>Your players</h2></section>
