@@ -432,6 +432,8 @@ def _photo_read(div, team, game, csrf_ok, who):
         _photo_jobs.pop(k, None)
     _photo_jobs[job] = {"t": now, "who": (div, team), "state": "working"}
 
+    logger = current_app.logger
+
     def work():
         try:
             result = photo_reader.read_sheet(key, names, image, mime)
@@ -440,7 +442,7 @@ def _photo_read(div, team, game, csrf_ok, who):
         except photo_reader.ReadError as e:
             out = dict(ok=False, error=str(e))
         except Exception as e:
-            current_app.logger.exception("photo reader crashed")
+            logger.exception("photo reader crashed")
             out = dict(ok=False, error="The photo reader had a problem. Please type the numbers in. [ref: %s]" % type(e).__name__)
         _photo_jobs[job].update(state="done", out=out)
 
