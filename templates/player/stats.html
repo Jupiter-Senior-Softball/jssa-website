@@ -2,6 +2,7 @@
 {% block eyebrow %}{{ owner.team }} · {{ owner.division }} Division{% endblock %}
 {% block sub %}<p class="sub">Your own season stats. This page is private to you &mdash; please don't share the link.</p>{% endblock %}
 {% block body %}
+{% if demo %}{% include "manager/_demo_banner.html" %}{% endif %}
 <style>
   html{font-size:112.5%}
   .page-main{max-width:980px}

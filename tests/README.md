@@ -60,3 +60,4 @@ What they cover:
 | `test_partial_send.py` | A failed send names everyone missed and does not lock out the day; a successful one still does |
 | `sender/test_sender_script.js` | The Apps Script itself: batching under Gmail's 50-per-message limit, partial failure, quota refusal |
 | `sender/test_email_counter.js` | The Email Send Counter reports Gmail's own remaining quota, not a Sent-folder tally that hides BCC |
+| `test_demo_page.py` | Sample pages open without sign-in, are marked as samples, show only fake data, touch no sheets |
