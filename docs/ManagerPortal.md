@@ -133,7 +133,7 @@ On the game-stats page (manager or scorekeeper link) a **"Fill in from a photo o
 - Server-side model fallbacks are not enabled; a refusal or error shows a friendly "type the numbers in" message.
 
 ## Commissioner link (Tom's private master page)
-Switched on by a row **Commissioner Link Code** on the Site Settings tab: any 20+ letters/numbers (dashes and underscores allowed), no spaces. The page is then `https://jupiterseniorsoftball.com/manager/c/<that code>`: every team, one tap each, opens that team's manager pages (games, lineups, stats, photo reader) with no last name needed. Activity shows as "Commissioner". Sign out returns to the team list.
+Switched on by a row **Commissioner Link Code** on the Site Settings tab: any 4+ letters/numbers (dashes and underscores allowed), no spaces. Longer is safer: a short code could be guessed (guessing is slowed to 8 tries per 15 minutes per device). The page is then `https://jupiterseniorsoftball.com/manager/c/<that code>`: every team, one tap each, opens that team's manager pages (games, lineups, stats, photo reader) with no last name needed. Activity shows as "Commissioner". Sign out returns to the team list.
 - The address is the only secret, so keep it to yourself (text it to your own phone, add to Home Screen).
 - **Change or switch off:** edit or delete the row; the old address stops working at once and any open session is signed out.
 - Not linked anywhere on the website; search engines are told to ignore it.

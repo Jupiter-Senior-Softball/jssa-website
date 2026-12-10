@@ -56,7 +56,7 @@ check("old address stops working", c.get(base).status_code == 404)
 CODE["v"] = ""
 check("no code set = page is off", c.get("/manager/c/").status_code == 404)
 import importlib; importlib.reload(sheets)
-for val, ok in (("short", False), ("Abc123_defGHI456-jklMNO789", True), ("has spaces in it but is long enough", False)):
+for val, ok in (("abc", False), ("TomC", True), ("Abc123_defGHI456-jklMNO789", True), ("has spaces in it but is long enough", False)):
     sheets._password = lambda label, v=val: v
     check("real check on %r" % val[:12], bool(sheets.commissioner_code()) == ok)
 print("ALL PASS")

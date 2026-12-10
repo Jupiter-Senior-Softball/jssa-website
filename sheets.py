@@ -960,10 +960,10 @@ def manager_links_password():
 
 def commissioner_code():
     """The secret in the 'Commissioner Link Code' row of Site Settings. The
-    commissioner page is /manager/c/<code>. Too short (under 20 characters) or
+    commissioner page is /manager/c/<code>. Too short (under 4 characters) or
     missing = the page is switched off, so it can never be guessed."""
     code = _password("commissioner link code")
-    return code if len(code) >= 20 and re.fullmatch(r"[A-Za-z0-9_-]+", code) else ""
+    return code if len(code) >= 4 and re.fullmatch(r"[A-Za-z0-9_-]+", code) else ""
 
 
 def photo_reader_key():
