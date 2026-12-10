@@ -55,6 +55,9 @@ res = photo_reader.read_sheet("k", names, b"\xff\xd8jpg", "image/jpeg", client=f
 call = fc.calls[0]
 check("asks the right model with the photo first and a JSON schema", call["model"] == "claude-opus-5-5" and call["messages"][0]["content"][0]["type"] == "image"
       and call["output_config"]["format"]["type"] == "json_schema" and "tool_choice" not in call and "thinking" not in call)
+pt = call["messages"][0]["content"][1]["text"]
+check("prompt tells it to read by header, treats empty as 0, and ignores team totals", "HEADER" in pt and "AB and H" in pt and "empty cell means 0" in pt and "team total" in pt)
+check("schema asks which header each number sits under, before the numbers", list(call["output_config"]["format"]["schema"]["properties"]["rows"]["items"]["properties"])[:2] == ["name", "written"])
 check("lineup names are in the prompt", "1. Al Aces" in call["messages"][0]["content"][1]["text"])
 r = {x["name"]: x for x in res["rows"]}
 check("names are matched to the lineup, strangers dropped", set(r) == {"Al Aces", "Bob Bat"})

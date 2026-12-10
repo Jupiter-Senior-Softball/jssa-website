@@ -26,10 +26,11 @@ SCHEMA = {
         "rows": {"type": "array", "items": {
             "type": "object",
             "properties": dict(
-                {"name": {"type": "string"}},
+                {"name": {"type": "string"},
+                 "written": {"type": "string"}},
                 **{k: {"type": "integer"} for k in FIELDS},
                 unsure={"type": "boolean"}),
-            "required": ["name"] + FIELDS + ["unsure"],
+            "required": ["name", "written"] + FIELDS + ["unsure"],
             "additionalProperties": False}},
         "notes": {"type": "string"},
     },
@@ -47,14 +48,23 @@ def _prompt(names):
     return (
         "This is a photo of a paper softball score sheet. The team's batting order is:\n"
         + lines + "\n\n"
-        "Read each of these players' game TOTALS from the totals columns (usually handwritten "
-        "in the right margin or in the AB / R / H columns): AB (at-bats), R (runs), H (hits), "
-        "RBI, BB (walks). Also read 2B, 3B and HR only if the sheet has totals for them; "
-        "otherwise use 0. Match handwritten names to the list by batting order and first name. "
-        "The photo may be rotated or at an angle. Do NOT add up individual at-bat boxes "
-        "yourself unless there is no totals column; if you have to, say so in notes. "
+        "Read each of these players' game TOTALS from the PLAYER TOTALS / GAME TOTALS columns. "
+        "On a Score Right book the header is: AB, R, H, RBI, BB, SO, E, LOB (in that order). "
+        "The photo is often rotated 90 degrees; turn it in your mind so the writing is upright, "
+        "and find the header row of the totals columns first. "
+        "IMPORTANT: decide each number's column by which HEADER it sits directly under, never by "
+        "counting numbers from the left. Many managers write ONLY AB and H and leave R, RBI and "
+        "BB empty: if the second number sits under H, it is H, not R. An empty cell means 0. "
+        "A number at the bottom of a column is the team total: ignore it. "
+        "Also read 2B, 3B and HR only if the sheet has totals for them; otherwise use 0. "
+        "Hits can never be more than at-bats; if your reading breaks that, re-check the columns. "
+        "Match handwritten names to the list by batting order and first name or initial. "
+        "Do NOT add up individual at-bat boxes yourself unless there is no totals column; "
+        "if you have to, say so in notes. "
         "Return one row per player in the list above, using the exact name from the list. "
-        "If a number is unreadable or missing use -1 and set unsure to true. "
+        "For each row first fill 'written' with exactly what is handwritten for that player and the "
+        "header it sits under (for example 'AB 4, H 3'), then fill the numbers from it. "
+        "If a number is unreadable use -1 and set unsure to true; an empty cell is 0. "
         "Set unsure to true for any row where you are not confident. "
         "Use notes for anything the manager should double-check (short, plain English).")
 
