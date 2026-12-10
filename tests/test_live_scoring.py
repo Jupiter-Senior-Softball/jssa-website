@@ -40,6 +40,7 @@ for i, n in enumerate(["Al Aces", "Bob Bat", "Cal Cox"]):
     lstore.append([key, "RED", "Aces", D, "9:00 AM", "Bolts", str(i + 1), n, "P", "IN", "", "t"])
 r = c.get("/manager/game/%s/score" % tok); html = r.get_data(as_text=True)
 check("scoring page has the batting order and the save address", r.status_code == 200 and all(n in html for n in ("Al Aces", "Bob Bat", "Cal Cox")) and "/score/save" in html)
+check("scorebook layout: batter-by-inning grid with diamonds, runner panel and the league rules", 'id="sheet"' in html and "RULES" in html and "limit:5" in html and "innings:9" in html and "Looks right" in html)
 check("page is private and not cached", r.headers.get("Cache-Control") == "no-store")
 check("no menu or board link", "Board Portal" not in html and 'class="menubar"' not in html)
 csrf = html.split('"csrf": "')[1].split('"')[0]

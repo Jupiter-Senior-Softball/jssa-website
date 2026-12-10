@@ -527,6 +527,7 @@ def _score_view(div, team, game, save_url, sw_url, back_url, csrf, scorer):
                      "base": {k: int((saved.get(b["name"].lower()) or {}).get(k, 0) or 0) for k in keys}}
                     for b in batters],
         "had_saved": bool(saved),
+        "team": team, "opp": game.get("opponent", "Opponent"),
     }
     resp = make_response(render_template(
         "manager/score.html", page_title="Score the Game", ent={"team": team, "division": div},
