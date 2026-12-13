@@ -79,8 +79,14 @@ def current_manager():
     if tok:
         # Signed in through a team's private link: the link must still be that
         # team's current one (so making a new link signs the old one out).
+        # The link itself is the key, so no last name is needed.
         if lineups.team_link_token(s.get("team", "")) != tok:
             return None
+        for t in lineups.all_teams():
+            if t["division"] == s.get("div") and lineups._same_team(t["team"], s.get("team", "")):
+                return {"division": t["division"], "team": t["team"],
+                        "name": s.get("name") or "Team manager"}
+        return None
     elif not lineups.open_signin_on():
         return None            # the general sign-in page has been turned off
     return lineups.find_manager(s.get("last", ""), s.get("div", ""),
@@ -155,10 +161,10 @@ def login():
                            configured=lineups.configured())
 
 
-@bp.route("/t/<token>", methods=["GET", "POST"])
+@bp.route("/t/<token>")
 def link_login(token):
-    """A team's private sign-in page. The address is the secret; the manager
-    still types their last name."""
+    """A team's private link. The address is the secret: opening it signs the
+    manager in, no name needed. (?out=1 is the "you signed out" page.)"""
     if _locked():
         abort(429)
     owner = lineups.team_link_owner(token)
@@ -167,26 +173,19 @@ def link_login(token):
         abort(404)
     div, team = owner["division"], owner["team"]
     here = url_for("manager.link_login", token=token)
-    if request.method == "GET" and current_manager() is not None \
-            and session["mgr"].get("team") == team:
-        return redirect(url_for("manager.team_home"))
-    error, last = None, ""
-    if request.method == "POST":
-        last = request.form.get("last_name", "")
-        ent = lineups.find_manager(last, div, team)
-        if ent is None:
-            _note_miss()
-            error = ("We couldn't match that last name to the manager of %s. "
-                     "Please check the spelling, or ask the league for help." % team)
-        else:
-            session["mgr"] = {"last": lineups._norm_name(last), "div": ent["division"],
-                              "team": ent["team"], "tok": token}
-            session.permanent = True
-            lineups.log_activity(ent["division"], ent["team"], ent["name"], "Signed in")
-            return redirect(url_for("manager.team_home"))
-    return render_template("manager/login.html", page_title="Manager Sign-In",
-                           error=error, last=last, chosen="", teams=[], configured=True,
-                           fixed_team=team, fixed_div=div, post_url=here)
+    if request.args.get("out"):
+        return _private(make_response(render_template(
+            "manager/login.html", page_title="Signed out", error=None, last="", chosen="",
+            teams=[], configured=True, fixed_team=team, fixed_div=div, post_url=here,
+            signed_out=True, reopen=here)))
+    mgr = ""
+    for t in lineups.manager_teams():
+        if t["division"] == div and lineups._same_team(t["team"], team):
+            mgr = t["managers"][0]["name"]
+    session["mgr"] = {"div": div, "team": team, "tok": token, "name": mgr}
+    session.permanent = True
+    lineups.log_activity(div, team, mgr or "Team manager", "Signed in")
+    return redirect(url_for("manager.team_home"))
 
 
 def _boss_code(code):
@@ -274,7 +273,7 @@ def logout():
     if boss and _boss_code(boss):
         return redirect(url_for("manager.commissioner", code=boss))
     if tok and lineups.team_link_owner(tok):
-        return redirect(url_for("manager.link_login", token=tok))
+        return redirect(url_for("manager.link_login", token=tok, out=1))
     return redirect(url_for("manager.login"))
 
 

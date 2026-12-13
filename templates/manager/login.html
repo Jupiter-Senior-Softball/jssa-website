@@ -17,6 +17,10 @@
   <div class="note">Managers now sign in through their own <strong>private link</strong>, which was emailed to each manager. Please open that link (check your email for &ldquo;Your private JSSA manager link&rdquo;). If you can't find it, ask the league and we'll send it again.</div>
 {% elif not configured %}
   <div class="note">The manager portal isn't set up yet. Please check back soon.</div>
+{% elif signed_out %}
+  <p style="font-family:var(--display);font-weight:800;font-size:1.4rem;color:var(--navy);margin:0 0 14px">{{ fixed_team }} <small style="font-weight:600;color:var(--muted)">&middot; {{ fixed_div }} Division</small></p>
+  <p class="help" style="margin-top:0">You're signed out.</p>
+  <a class="btn btn-navy" style="min-height:56px;font-size:1.15rem" href="{{ reopen }}">Open my team again</a>
 {% else %}
   {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
   <form class="login-form" method="post" action="{{ post_url or url_for('manager.login') }}">
