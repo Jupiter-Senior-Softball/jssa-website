@@ -1247,7 +1247,7 @@ def make_team_link(division, team):
 def ensure_team_links():
     """Give every team with a manager a link if it has none. Returns how many were made."""
     made = 0
-    for t in manager_teams():
+    for t in all_teams():
         if not team_link_token(t["team"]):
             make_team_link(t["division"], t["team"])
             made += 1
@@ -1277,9 +1277,10 @@ def manager_link_status(base_url):
     except Exception:
         exact, loose = {}, {}
     out = []
-    for t in manager_teams():
+    mgrs = {(t["division"], t["team"]): t["managers"][0]["name"] for t in manager_teams()}
+    for t in all_teams():
         tok = team_link_token(t["team"])
-        mgr = t["managers"][0]["name"]
+        mgr = mgrs.get((t["division"], t["team"]), "")
         out.append({"division": t["division"], "team": t["team"], "manager": mgr,
                     "email": sheets._find_email(mgr, exact, loose),
                     "url": ("%s/manager/t/%s" % (base_url.rstrip("/"), tok)) if tok else ""})
@@ -1292,10 +1293,10 @@ def manager_link_message(entry):
     body = (
         "Hi %s,\n\n"
         "Here is your own private link for the JSSA manager page. It opens the sign-in "
-        "for %s only:\n\n"
+        "for %s only (just open it, there is no sign-in):\n\n"
         "%s\n\n"
         "HOW IT WORKS (the short version)\n"
-        "  1. Open your link and type your last name. Save the link as a bookmark.\n"
+        "  1. Open your link. Save the link as a bookmark.\n"
         "  2. Before a game: tap \"Set lineup\", choose who's playing, positions and batting order, and Save.\n"
         "  3. Tap \"Print score sheet\" to print the lineup and keep score on it.\n"
         "  4. After the game: tap \"Enter game stats\" and type in the numbers from the sheet. "
@@ -1303,7 +1304,7 @@ def manager_link_message(entry):
         "scorekeeper link, which you make on your \"Team Stats\" page.\n\n"
         "Step-by-step instructions with all the details: %s/manager/guide\n\n"
         "This link replaces the general manager link from the first email. Please keep it to "
-        "yourself: anyone who has it and knows your last name can open your team's lineups and "
+        "yourself: anyone who has it can open your team's lineups and "
         "stats. If it ever gets out, tell Tom and he'll make you a new one.\n\n"
         "Thanks for helping with the test!\n"
         "— Jupiter Senior Softball Association\n"

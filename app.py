@@ -1363,7 +1363,7 @@ def admin_manager_links_create():
 def admin_manager_links_new():
     div, team = request.form.get("division", ""), request.form.get("team", "")
     try:
-        if not any(t["team"] == team and t["division"] == div for t in lineups.manager_teams()):
+        if not any(t["team"] == team and t["division"] == div for t in lineups.all_teams()):
             raise ValueError("unknown team")
         lineups.make_team_link(div, team)
         session["links_result"] = {"msg": "New link made for %s. The old one no longer works." % team}
