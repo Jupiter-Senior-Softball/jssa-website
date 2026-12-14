@@ -1,0 +1,95 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}Volunteer{% endblock %}
+{% block sub %}<p class="sub">Help keep our games running. Umpires are fellow JSSA members who give a little time.</p>{% endblock %}
+{% block body %}
+<style>
+  .ump label,.ump legend{display:block;font-family:var(--display);font-weight:700;color:var(--navy);font-size:1.12rem;margin:0 0 8px}
+  .ump .hint{display:block;font-family:var(--body);font-weight:400;font-size:1rem;color:var(--muted);margin-top:2px}
+  .ump .field{margin:0 0 26px;border:0;padding:0}
+  .ump input[type=text],.ump input[type=tel],.ump input[type=email],.ump textarea{width:100%;min-height:54px;padding:12px 14px;font:inherit;font-size:1.12rem;color:var(--ink);background:#fff;border:2px solid #8a94a8;border-radius:10px}
+  .ump textarea{min-height:110px;resize:vertical}
+  .ump input:focus,.ump textarea:focus{border-color:var(--blue);outline:3px solid #b9ccf5;outline-offset:0}
+  .ump .choice{display:flex;align-items:center;gap:14px;min-height:54px;padding:10px 16px;margin:0 0 10px;background:#fff;border:2px solid #8a94a8;border-radius:10px;cursor:pointer;font-family:var(--body);font-weight:500;font-size:1.1rem;color:var(--ink)}
+  .ump .choice input{width:28px;height:28px;flex:none;accent-color:var(--blue)}
+  .ump .choice:has(input:checked){border-color:var(--blue);background:var(--blue-tint)}
+  .ump .bad{border-color:var(--red)!important}
+  .ump .msg{color:#a31419;font-weight:600;margin-top:8px}
+  .ump .alert{background:var(--red-tint);border:2px solid var(--red);border-radius:12px;padding:16px 18px;margin:0 0 28px;color:#7d1013;font-weight:600}
+  .ump .waiver{background:var(--blue-tint);border-radius:12px;padding:18px;margin:0 0 26px}
+  .ump .go{width:100%;min-height:62px;font-size:1.25rem}
+  .ump .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .thanks{text-align:center;padding:10px 0}
+  .thanks h2{border:0!important;padding:0!important;margin:0 0 12px!important}
+</style>
+
+{% if done %}
+<div class="thanks" role="status">
+  <h2>Thank you{% if values.name %}, {{ values.name.split()[0] }}{% endif %}!</h2>
+  <p class="lead">Your sign-up has been received. The commissioner will review it and be in touch about when you're needed.</p>
+</div>
+{% else %}
+<p class="lead">Fill in the form below and the commissioner will contact you. It takes about two minutes.</p>
+
+<form class="ump" method="post" action="/umpire-signup" novalidate>
+  {% if problem %}<div class="alert" role="alert">{{ problem }}</div>
+  {% elif errors %}<div class="alert" role="alert">Almost there &mdash; please fix the {{ errors|length }} item{{ '' if errors|length == 1 else 's' }} marked in red below.</div>{% endif %}
+
+  <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+  <div class="field">
+    <label for="name">Your full name</label>
+    <input type="text" id="name" name="name" value="{{ values.name or '' }}" autocomplete="name" maxlength="80" required{% if errors.name %} class="bad" aria-describedby="e-name"{% endif %}>
+    {% if errors.name %}<div class="msg" id="e-name">{{ errors.name }}</div>{% endif %}
+  </div>
+
+  <div class="field">
+    <label for="phone">Phone number <span class="hint">So the commissioner can reach you, including by text.</span></label>
+    <input type="tel" id="phone" name="phone" value="{{ values.phone or '' }}" autocomplete="tel" maxlength="30" required{% if errors.phone %} class="bad" aria-describedby="e-phone"{% endif %}>
+    {% if errors.phone %}<div class="msg" id="e-phone">{{ errors.phone }}</div>{% endif %}
+  </div>
+
+  <div class="field">
+    <label for="email">Email address</label>
+    <input type="email" id="email" name="email" value="{{ values.email or '' }}" autocomplete="email" maxlength="120" required{% if errors.email %} class="bad" aria-describedby="e-email"{% endif %}>
+    {% if errors.email %}<div class="msg" id="e-email">{{ errors.email }}</div>{% endif %}
+  </div>
+
+  <fieldset class="field">
+    <legend>Which divisions can you umpire? <span class="hint">Check all that apply.</span></legend>
+    {% for d in divisions %}
+    <label class="choice{% if errors.divisions %} bad{% endif %}"><input type="checkbox" name="divisions" value="{{ d }}"{% if d in (values.divisions or []) %} checked{% endif %}> {{ d }} Division</label>
+    {% endfor %}
+    {% if errors.divisions %}<div class="msg">{{ errors.divisions }}</div>{% endif %}
+  </fieldset>
+
+  <fieldset class="field">
+    <legend>Where would you like to umpire?</legend>
+    {% for p in positions %}
+    <label class="choice{% if errors.position %} bad{% endif %}"><input type="radio" name="position" value="{{ p }}"{% if values.position == p %} checked{% endif %}> {{ p }}</label>
+    {% endfor %}
+    {% if errors.position %}<div class="msg">{{ errors.position }}</div>{% endif %}
+  </fieldset>
+
+  <fieldset class="field">
+    <legend>Your umpiring experience</legend>
+    {% for x in experience %}
+    <label class="choice{% if errors.experience %} bad{% endif %}"><input type="radio" name="experience" value="{{ x }}"{% if values.experience == x %} checked{% endif %}> {{ x }}</label>
+    {% endfor %}
+    {% if errors.experience %}<div class="msg">{{ errors.experience }}</div>{% endif %}
+  </fieldset>
+
+  <div class="field">
+    <label for="notes">Days you're available, or anything else we should know <span class="hint">Optional.</span></label>
+    <textarea id="notes" name="notes" maxlength="600">{{ values.notes or '' }}</textarea>
+  </div>
+
+  <div class="waiver">
+    <label class="choice{% if errors.waiver %} bad{% endif %}" style="margin:0"><input type="checkbox" name="waiver" value="yes"{% if values.waiver %} checked{% endif %}> I am a JSSA member and I have signed the JSSA waiver.</label>
+    {% if errors.waiver %}<div class="msg">{{ errors.waiver }}</div>{% endif %}
+  </div>
+
+  <button type="submit" class="btn btn-navy go">Sign me up to umpire</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="/">← Back to home</a>{% endblock %}

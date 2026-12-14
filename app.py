@@ -991,6 +991,70 @@ def champions_page():
                            seasons=champion_seasons())
 
 
+# ----------------------------------------------------------------------------
+# Volunteer-umpire sign-up. A public form; each sign-up becomes one row on the
+# "Umpire Sign-Ups" tab for the commissioner to review.
+# ----------------------------------------------------------------------------
+UMPIRE_DIVISIONS = ("Red", "White", "Blue")
+UMPIRE_POSITIONS = ("Behind the plate", "On the bases", "Either one")
+UMPIRE_EXPERIENCE = ("New to umpiring", "Some experience", "Very experienced")
+
+
+def clean_umpire_form(form):
+    """(values, errors) from a submitted sign-up. Errors are plain sentences
+    keyed by field; values are trimmed and length-limited."""
+    def one(key, limit):
+        return " ".join((form.get(key) or "").split())[:limit]
+
+    v = {"name": one("name", 80), "phone": one("phone", 30),
+         "email": one("email", 120), "notes": (form.get("notes") or "").strip()[:600],
+         "position": one("position", 30), "experience": one("experience", 30),
+         "divisions": [d for d in UMPIRE_DIVISIONS if d in form.getlist("divisions")],
+         "waiver": form.get("waiver") == "yes"}
+    err = {}
+    if len(v["name"].split()) < 2:
+        err["name"] = "Please enter your first and last name."
+    if len(re.sub(r"\D", "", v["phone"])) < 10:
+        err["phone"] = "Please enter a phone number with area code."
+    if not re.match(r"^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$", v["email"]):
+        err["email"] = "Please enter a valid email address, like name@example.com."
+    if not v["divisions"]:
+        err["divisions"] = "Please check at least one division."
+    if v["position"] not in UMPIRE_POSITIONS:
+        err["position"] = "Please choose where you would like to umpire."
+    if v["experience"] not in UMPIRE_EXPERIENCE:
+        err["experience"] = "Please choose your experience level."
+    if not v["waiver"]:
+        err["waiver"] = "Volunteer umpires must be JSSA members who have signed the waiver."
+    return v, err
+
+
+@app.route("/umpire-signup", methods=["GET", "POST"])
+def umpire_signup():
+    ctx = {"page_title": "Volunteer Umpire Sign-Up", "values": {}, "errors": {},
+           "divisions": UMPIRE_DIVISIONS, "positions": UMPIRE_POSITIONS,
+           "experience": UMPIRE_EXPERIENCE, "done": False, "problem": ""}
+    if request.method == "POST":
+        if request.form.get("website"):
+            # A hidden box real people never see; only automatic form-fillers
+            # fill it in. Look like a success and save nothing.
+            ctx["done"] = True
+            return render_template("pages/umpire-signup.html", **ctx)
+        values, errors = clean_umpire_form(request.form)
+        ctx["values"], ctx["errors"] = values, errors
+        if not errors:
+            try:
+                sheets.add_umpire_signup(values)
+                ctx["done"] = True
+                ctx["values"] = {"name": values["name"]}
+            except Exception:
+                app.logger.exception("umpire sign-up could not be saved")
+                ctx["problem"] = ("Sorry, we couldn't save your sign-up just now. "
+                                  "Nothing was lost on your end \u2014 please try again in "
+                                  "a few minutes, or let the commissioner know.")
+    return render_template("pages/umpire-signup.html", **ctx)
+
+
 @app.route("/<slug>")
 def page(slug):
     title = PAGES.get(slug)
