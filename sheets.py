@@ -6367,6 +6367,60 @@ def umpire_options():
     return out
 
 
+# Volunteer-umpire sign-ups from the public form. Kept on their OWN tab so a
+# sign-up can never change who the schedule editor offers: the commissioner
+# reads this tab, then adds the people he approves to the Umpires tab above.
+UMPIRE_SIGNUPS_TAB = "Umpire Sign-Ups"
+UMPIRE_SIGNUPS_HEADERS = ["Submitted", "Name", "Phone", "Email", "Red", "White",
+                          "Blue", "Position", "Experience", "Availability / notes",
+                          "Waiver signed (their word)", "On registered list?"]
+
+
+def _name_key(name):
+    return " ".join(re.sub(r"[^a-z ]", "", _clean(name).lower()).split())
+
+
+def is_registered_member(name):
+    """True if `name` matches someone on the current season's registered list.
+    Only used to give the commissioner a quick hint on each sign-up: it never
+    blocks anyone, because the list can lag behind, or spell a name differently.
+    Any trouble reading the list just returns False."""
+    try:
+        key = _name_key(name)
+        if not key or not registered_members_is_configured():
+            return False
+        season = registered_members_season()
+        return any(_name_key(m.get("name")) == key
+                   for m in registered_members(season))
+    except Exception:
+        return False
+
+
+def add_umpire_signup(f):
+    """Append one volunteer-umpire sign-up to the 'Umpire Sign-Ups' tab of the
+    private control sheet, creating the tab the first time. Raises if the sheet
+    can't be reached so the page can say so instead of pretending it worked."""
+    import gspread
+    if not (CONTROL_SHEET_ID and _SA_JSON):
+        raise RuntimeError("The sign-up sheet isn't connected yet.")
+    sh = _control_sheet(readonly=False)
+    try:
+        ws = sh.worksheet(UMPIRE_SIGNUPS_TAB)
+    except gspread.WorksheetNotFound:
+        ws = sh.add_worksheet(title=UMPIRE_SIGNUPS_TAB, rows=500,
+                              cols=len(UMPIRE_SIGNUPS_HEADERS))
+        ws.update([UMPIRE_SIGNUPS_HEADERS], "A1")
+    divs = set(f.get("divisions") or [])
+    stamp = datetime.datetime.now(_EASTERN).strftime("%Y-%m-%d %-I:%M %p")
+    row = [stamp, f["name"], f["phone"], f["email"],
+           "X" if "Red" in divs else "", "X" if "White" in divs else "",
+           "X" if "Blue" in divs else "", f["position"], f["experience"],
+           f["notes"], "Yes" if f["waiver"] else "No",
+           "Yes" if is_registered_member(f["name"]) else "Not found"]
+    # RAW so a name or note starting with = or + is never run as a formula.
+    ws.append_row(row, value_input_option="RAW")
+
+
 def _ensure_umpire_columns(ws, hi, cols, rows):
     """Add 'Umpire 1' / 'Umpire 2' headers to the right of the Schedule tab's
     header row if they aren't there yet. Returns the updated column map."""
