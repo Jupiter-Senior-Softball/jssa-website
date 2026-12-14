@@ -2064,6 +2064,114 @@ def delete_hof_entry(entry_id):
 
 
 # ----------------------------------------------------------------------------
+# Champions — the permanent record of fall and winter season champions
+# ----------------------------------------------------------------------------
+# Lives on its own "Champions" tab (auto-created) in the content sheet. The
+# public page is /champions. Entries are admin-managed at /admin/champions.
+# app.py merges these with a small built-in list so the page never looks empty.
+
+CHAMPS_TAB = "Champions"
+CHAMP_HEADERS = ["id", "season", "year", "division", "team", "title", "record",
+                 "manager", "players", "image", "note", "order", "active"]
+_champ_cache = {"data": None, "ts": 0.0}
+
+
+def _champ_invalidate():
+    with _lock:
+        _champ_cache["ts"] = 0.0
+
+
+def champion_entries():
+    """Active champions for the public page (raw rows; app.py groups them)."""
+    now = time.time()
+    with _lock:
+        if _champ_cache["data"] is not None and now - _champ_cache["ts"] < _CACHE_TTL:
+            return _champ_cache["data"]
+    try:
+        out = []
+        if is_configured():
+            ws = _simple_worksheet(CHAMPS_TAB, CHAMP_HEADERS)
+            for r in ws.get_all_records(expected_headers=CHAMP_HEADERS):
+                if not _is_true(r.get("active")):
+                    continue
+                team = str(r.get("team") or "").strip()
+                if not team:
+                    continue
+                out.append({
+                    "season": str(r.get("season") or "").strip(),
+                    "year": str(r.get("year") or "").strip(),
+                    "division": str(r.get("division") or "").strip().upper(),
+                    "team": team,
+                    "title": str(r.get("title") or "").strip(),
+                    "record": str(r.get("record") or "").strip(),
+                    "manager": str(r.get("manager") or "").strip(),
+                    "players": str(r.get("players") or "").replace("\r", "").strip(),
+                    "image": _img_url(str(r.get("image") or "")),
+                    "note": str(r.get("note") or "").strip(),
+                })
+        with _lock:
+            _champ_cache["data"] = out
+            _champ_cache["ts"] = now
+        return out
+    except Exception:
+        return _champ_cache["data"] or []
+
+
+def list_champion_entries():
+    if not is_configured():
+        return []
+    ws = _simple_worksheet(CHAMPS_TAB, CHAMP_HEADERS)
+    out = [{k: rec.get(k, "") for k in CHAMP_HEADERS}
+           for rec in ws.get_all_records(expected_headers=CHAMP_HEADERS)]
+    out.sort(key=lambda r: _to_int(r.get("order")))
+    return out
+
+
+_CHAMP_FIELDS = ["season", "year", "division", "team", "title", "record",
+                 "manager", "players", "image", "note"]
+
+
+def add_champion_entry(fields):
+    ws = _simple_worksheet(CHAMPS_TAB, CHAMP_HEADERS)
+    records = ws.get_all_records(expected_headers=CHAMP_HEADERS)
+    row = {k: (fields.get(k) or "").strip() for k in _CHAMP_FIELDS}
+    ws.append_row([uuid.uuid4().hex[:8]] + [row[k] for k in _CHAMP_FIELDS]
+                  + [_next_order(records), "TRUE"],
+                  value_input_option="USER_ENTERED")
+    _champ_invalidate()
+
+
+def update_champion_entry(entry_id, fields):
+    ws = _simple_worksheet(CHAMPS_TAB, CHAMP_HEADERS)
+    for i, rec in enumerate(ws.get_all_records(expected_headers=CHAMP_HEADERS)):
+        if str(rec.get("id")) == str(entry_id):
+            for k in _CHAMP_FIELDS:
+                ws.update_cell(i + 2, CHAMP_HEADERS.index(k) + 1,
+                               (fields.get(k) or "").strip())
+            break
+    _champ_invalidate()
+
+
+def set_champion_active(entry_id, active):
+    ws = _simple_worksheet(CHAMPS_TAB, CHAMP_HEADERS)
+    col = CHAMP_HEADERS.index("active") + 1
+    for i, rec in enumerate(ws.get_all_records(expected_headers=CHAMP_HEADERS)):
+        if str(rec.get("id")) == str(entry_id):
+            ws.update_cell(i + 2, col, "TRUE" if active else "FALSE")
+            break
+    _champ_invalidate()
+
+
+def delete_champion_entry(entry_id):
+    ws = _simple_worksheet(CHAMPS_TAB, CHAMP_HEADERS)
+    for i, rec in enumerate(ws.get_all_records(expected_headers=CHAMP_HEADERS)):
+        if str(rec.get("id")) == str(entry_id):
+            ws.delete_rows(i + 2)
+            break
+    _champ_invalidate()
+
+
+# ----------------------------------------------------------------------------
 # Board of Directors — admin-managed, seeded with the current board
 # ----------------------------------------------------------------------------
 # On first use the tab is auto-created and filled with the 12 members currently
