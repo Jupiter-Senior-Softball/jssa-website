@@ -624,13 +624,6 @@ def members():
                            members=members_list, counts=counts)
 
 
-@app.route("/champions")
-def champions():
-    """Old Champion-of-the-Month URL. The page has been removed, so any visits
-    (e.g. old bookmarks) redirect to the homepage instead of showing a 404."""
-    return redirect("/")
-
-
 @app.route("/survey-results")
 def survey_results():
     """Public live results for the Pickup Game Player Survey — a big, simple
@@ -921,6 +914,67 @@ def memoriam_years(entries):
     if "" in groups:
         out.append(("Remembered", groups[""]))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Champions — permanent record of fall & winter season champions (/champions)
+# ---------------------------------------------------------------------------
+# BUILT_IN_CHAMPIONS keeps the page from ever looking empty. A champion added
+# in the admin (Board Portal > Champions) for the same season, year and
+# division replaces the built-in one (so you can add the record, etc.).
+BUILT_IN_CHAMPIONS = [
+    {"season": "Fall", "year": "2026", "division": "RED", "team": "Bad Moon Rising",
+     "title": "Regular Season Champions", "record": "", "manager": "Gary Newman",
+     "players": "Back row: Paul Brown, Alan Hazard, Tim Brown, Chris Cannon, Joe Elicone, Mike Parenti, Vic Rotondi\n"
+                "Front row: Mike Igneri, Tom Cosentino, Chris Okolichany, Gary Newman, Tony Crease",
+     "image": "/static/fall-2026-red-champions.jpg", "note": ""},
+]
+_DIV_ORDER = {"RED": 0, "WHITE": 1, "BLUE": 2}
+
+
+def _champ_sort_key(season, year):
+    m = re.match(r"\s*(\d{4})", str(year or ""))
+    y = int(m.group(1)) if m else 0
+    return (y, 1 if str(season).strip().lower() == "winter" else 0)
+
+
+def champion_seasons():
+    """Champions grouped by season, newest first, divisions Red/White/Blue."""
+    try:
+        extra = sheets.champion_entries()
+    except Exception:
+        extra = []
+    key = lambda c: (c["season"].lower(), c["year"], c["division"])
+    merged = {key(c): dict(c) for c in BUILT_IN_CHAMPIONS}
+    for c in extra:
+        merged[key(c)] = c
+    groups = {}
+    for c in merged.values():
+        c = dict(c)
+        c["lines"] = []
+        for ln in str(c.get("players") or "").split("\n"):
+            ln = ln.strip()
+            if not ln:
+                continue
+            label, sep, rest = ln.partition(":")
+            if sep and len(label) <= 20 and rest.strip():
+                c["lines"].append((label.strip(), rest.strip()))
+            else:
+                c["lines"].append(("", ln))
+        groups.setdefault((c["season"], c["year"]), []).append(c)
+    out = []
+    for (season, year), items in groups.items():
+        items.sort(key=lambda c: _DIV_ORDER.get(c["division"], 9))
+        out.append({"label": ("%s %s" % (season, year)).strip(),
+                    "sort": _champ_sort_key(season, year), "champs": items})
+    out.sort(key=lambda g: g["sort"], reverse=True)
+    return out
+
+
+@app.route("/champions")
+def champions_page():
+    return render_template("pages/champions.html", page_title="Season Champions",
+                           seasons=champion_seasons())
 
 
 @app.route("/<slug>")
@@ -1753,6 +1807,71 @@ def admin_mem_delete(eid):
     except Exception:
         pass
     return redirect(url_for("admin_memoriam"))
+
+
+# ----------------------------------------------------------------------------
+# Champions admin
+# ----------------------------------------------------------------------------
+@app.route("/admin/champions")
+@login_required
+def admin_champions():
+    configured = sheets.is_configured()
+    entries, error = [], None
+    if configured:
+        try:
+            entries = sheets.list_champion_entries()
+        except Exception as e:
+            error = str(e)
+    editing = None
+    edit_id = request.args.get("edit")
+    if edit_id:
+        for e in entries:
+            if str(e.get("id")) == str(edit_id):
+                editing = e
+                break
+    return render_template("admin/manage-champions.html",
+                           configured=configured, entries=entries,
+                           error=error, editing=editing)
+
+
+@app.route("/admin/champions/add", methods=["POST"])
+@login_required
+def admin_champions_add():
+    try:
+        sheets.add_champion_entry(request.form)
+    except Exception:
+        pass
+    return redirect(url_for("admin_champions"))
+
+
+@app.route("/admin/champions/<eid>/update", methods=["POST"])
+@login_required
+def admin_champions_update(eid):
+    try:
+        sheets.update_champion_entry(eid, request.form)
+    except Exception:
+        pass
+    return redirect(url_for("admin_champions"))
+
+
+@app.route("/admin/champions/<eid>/toggle", methods=["POST"])
+@login_required
+def admin_champions_toggle(eid):
+    try:
+        sheets.set_champion_active(eid, request.form.get("active") == "1")
+    except Exception:
+        pass
+    return redirect(url_for("admin_champions"))
+
+
+@app.route("/admin/champions/<eid>/delete", methods=["POST"])
+@login_required
+def admin_champions_delete(eid):
+    try:
+        sheets.delete_champion_entry(eid)
+    except Exception:
+        pass
+    return redirect(url_for("admin_champions"))
 
 
 # ----------------------------------------------------------------------------

@@ -1,0 +1,152 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}Admin{% endblock %}
+{% block sub %}<p class="sub">Add and edit the champions shown on the <strong>Season Champions</strong> page. Changes show on the site within a minute or so.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}  /* larger, easier-to-read text site-wide */
+  .adm label{display:block;font-family:var(--display);font-weight:600;color:var(--navy);margin:0 0 7px}
+  .adm textarea,.adm input[type=text]{width:100%;font-family:var(--body);font-size:1.05rem;padding:12px 14px;border:1px solid var(--line);border-radius:10px}
+  .adm textarea{min-height:180px;resize:vertical}
+  .adm .row{margin-bottom:18px}
+  .adm .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.adm .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}.adm select{width:100%;font-family:var(--body);font-size:1.05rem;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  @media(max-width:560px){.adm .two,.adm .three{grid-template-columns:1fr}}
+  .hint{color:var(--muted);font-size:.9rem;margin-top:6px}
+  .note{background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:12px;padding:18px 20px}
+  .note code{background:#fff;border:1px solid #eadfbf;border-radius:5px;padding:1px 6px;font-size:.92em}
+  .formcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:30px}
+  .formcard h2{margin:0 0 16px}
+  table.posts{width:100%;border-collapse:collapse;margin-top:8px}
+  table.posts th{text-align:left;font-family:var(--display);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 10px;border-bottom:2px solid var(--line)}
+  table.posts td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  .post-title{font-family:var(--display);font-weight:700;color:var(--navy)}
+  .post-when{color:var(--muted);font-size:.85rem;margin-top:2px}
+  .status-on{color:#1a7f4b;font-weight:700}
+  .status-off{color:var(--muted);font-weight:600}
+  .mini{display:inline-flex;align-items:center;gap:6px;font-family:var(--display);font-weight:600;font-size:.86rem;padding:7px 13px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;text-decoration:none;color:var(--navy)}
+  .mini.on{background:#e8f6ee;border-color:#bfe3cd;color:#1a7f4b}
+  .mini.off{background:#f4f5f8;color:var(--navy)}
+  .mini.edit{background:#eef3ff;border-color:#cfe0ff;color:var(--blue)}
+  .mini.del{color:#b3151b;border-color:#f0c9cb}
+  .inline{display:inline}
+  .adminbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+  .adminbar a{font-weight:600}
+</style>
+
+<div class="adminbar">
+  <a href="{{ url_for('admin_dashboard') }}">&larr; Admin home</a>
+  <a href="{{ url_for('admin_logout') }}">Sign out</a>
+</div>
+
+{% if not configured %}
+  <div class="note">
+    <p style="margin-bottom:8px"><strong>Almost there — the content sheet isn't connected yet.</strong></p>
+    <p>Once the <code>GOOGLE_SERVICE_ACCOUNT_JSON</code> and <code>SHEET_ID</code> settings are in place, this page lets you add champions. Until then, the page shows the champions already built in.</p>
+  </div>
+{% else %}
+
+  <div class="formcard">
+    <h2>{% if editing %}Edit champion{% else %}Add a champion{% endif %}</h2>
+    <form class="adm" method="post"
+          action="{% if editing %}{{ url_for('admin_champions_update', eid=editing.id) }}{% else %}{{ url_for('admin_champions_add') }}{% endif %}">
+      {% set e = editing or {} %}
+      <div class="row three">
+        <div>
+          <label for="season">Season</label>
+          <select id="season" name="season">
+            {% for o in ['Fall','Winter'] %}<option{% if e.season == o %} selected{% endif %}>{{ o }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="year">Year</label>
+          <input type="text" id="year" name="year" placeholder="2026" value="{{ e.year or '' }}" required>
+          <div class="hint">For a season that spans two years, type it like 2026-27.</div>
+        </div>
+        <div>
+          <label for="division">Division</label>
+          <select id="division" name="division">
+            {% for o in ['RED','WHITE','BLUE'] %}<option{% if (e.division or '')|upper == o %} selected{% endif %}>{{ o }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="row two">
+        <div>
+          <label for="team">Team name</label>
+          <input type="text" id="team" name="team" placeholder="Bad Moon Rising" value="{{ e.team or '' }}" required>
+        </div>
+        <div>
+          <label for="title">Title</label>
+          <select id="title" name="title">
+            {% for o in ['Regular Season Champions','Playoff Champions'] %}<option{% if e.title == o %} selected{% endif %}>{{ o }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="row two">
+        <div>
+          <label for="record">Regular season record <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+          <input type="text" id="record" name="record" placeholder="9-1" value="{{ e.record or '' }}">
+        </div>
+        <div>
+          <label for="manager">Manager <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+          <input type="text" id="manager" name="manager" placeholder="Gary Newman" value="{{ e.manager or '' }}">
+        </div>
+      </div>
+      <div class="row">
+        <label for="players">Players</label>
+        <textarea id="players" name="players" placeholder="Back row: Name, Name, Name&#10;Front row: Name, Name, Name">{{ e.players or '' }}</textarea>
+        <div class="hint">One line per group. A line like <code>Back row: Name, Name</code> shows the "Back row:" part in bold. A plain list of names on one line works too.</div>
+      </div>
+      <div class="row">
+        <label for="image">Team photo <span style="font-weight:400;color:var(--muted)">(optional — paste a Google Drive share link)</span></label>
+        <input type="text" id="image" name="image" placeholder="https://drive.google.com/file/d/..../view" value="{{ e.image or '' }}">
+        <div class="hint">In Google Drive: right-click the photo → Share → "Anyone with the link" → Copy link, then paste it here.</div>
+      </div>
+      <div class="row">
+        <label for="note">Short note <span style="font-weight:400;color:var(--muted)">(optional — e.g. "Clinched on the last day of the season")</span></label>
+        <input type="text" id="note" name="note" value="{{ e.note or '' }}">
+      </div>
+      <button class="btn btn-navy" type="submit">{% if editing %}Save changes{% else %}Add to page{% endif %}</button>
+      {% if editing %}<a class="mini" style="margin-left:10px" href="{{ url_for('admin_champions') }}">Cancel</a>{% endif %}
+    </form>
+  </div>
+
+  <h2>Champions you've added</h2>
+  {% if error %}
+    <div class="note">Couldn't load champions: {{ error }}</div>
+  {% elif entries %}
+    <table class="posts">
+      <thead><tr><th>Season</th><th>Team</th><th>Photo</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for p in entries %}
+        <tr>
+          <td>{{ p.season }} {{ p.year }}</td>
+          <td>
+            <div class="post-title">{{ p.team }}</div>
+            <div class="post-when">{{ p.division }} &middot; {{ p.title }}{% if p.record %} &middot; {{ p.record }}{% endif %}</div>
+          </td>
+          <td>{{ 'Yes' if p.image else '—' }}</td>
+          <td>
+            {% set is_on = (p.active|string|upper) in ['TRUE','1','YES'] %}
+            {% if is_on %}<span class="status-on">● Showing</span>{% else %}<span class="status-off">○ Hidden</span>{% endif %}
+          </td>
+          <td style="white-space:nowrap">
+            <a class="mini edit" href="{{ url_for('admin_champions') }}?edit={{ p.id }}">Edit</a>
+            <form class="inline" method="post" action="{{ url_for('admin_champions_toggle', eid=p.id) }}">
+              <input type="hidden" name="active" value="{{ 0 if is_on else 1 }}">
+              <button class="mini {{ 'off' if is_on else 'on' }}" type="submit">{{ 'Hide' if is_on else 'Show' }}</button>
+            </form>
+            <form class="inline" method="post" action="{{ url_for('admin_champions_delete', eid=p.id) }}" onsubmit="return confirm('Delete this champion?');">
+              <button class="mini del" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint" style="margin-top:14px">Bad Moon Rising (Fall 2026, Red) is built into the page already. To add its record, add an entry here for Fall 2026 / RED &mdash; it replaces the built-in one.</p>
+  {% else %}
+    <p style="color:var(--muted)">Nothing added here yet. Bad Moon Rising (Fall 2026, Red) is already on the page. Use the form above to add the next champion, or to give Bad Moon Rising a record.</p>
+  {% endif %}
+
+{% endif %}
+{% endblock %}
+{% block extra_btns %}{% endblock %}

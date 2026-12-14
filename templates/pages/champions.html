@@ -1,0 +1,59 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}League Honors{% endblock %}
+{% block sub %}<p class="sub">The permanent record of every JSSA fall and winter season champion &mdash; the teams, the players, and the records they earned.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .article .cs-season{border-top:0;padding-top:0;font-family:var(--display);font-weight:800;color:var(--navy);font-size:clamp(1.8rem,4vw,2.4rem);
+    margin:40px 0 18px;padding-bottom:10px;border-bottom:4px solid var(--red)}
+  .article .cs-season:first-of-type{margin-top:6px}
+  .cs-card{align-items:start;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);background:#fff;border-radius:var(--radius);
+    overflow:hidden;box-shadow:0 10px 30px rgba(22,35,63,.14);margin:0 0 28px;border-top:8px solid var(--navy)}
+  .cs-card.RED{border-top-color:var(--red)} .cs-card.BLUE{border-top-color:var(--blue)}
+  .cs-card.nophoto{grid-template-columns:1fr}
+  .cs-photo{background:var(--navy)} .cs-photo img{width:100%;height:auto}
+  .cs-body{padding:28px 30px 32px}
+  .cs-div{display:inline-block;font-family:var(--display);font-weight:800;font-size:.95rem;letter-spacing:.08em;
+    text-transform:uppercase;color:#fff;background:var(--navy);padding:6px 14px;border-radius:8px}
+  .cs-div.RED{background:var(--red)} .cs-div.BLUE{background:var(--blue)}
+  .cs-card .cs-team{font-family:var(--display);font-weight:800;color:var(--navy);font-size:clamp(1.9rem,4vw,2.6rem);margin:12px 0 6px;line-height:1.1}
+  .cs-card .cs-title{font-family:var(--display);font-weight:700;font-size:1.25rem;color:var(--blue);margin-bottom:14px}
+  .cs-facts{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0 0 16px}
+  .cs-facts div{font-size:1.1rem}
+  .cs-facts b{display:block;font-family:var(--display);font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .cs-facts span{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.3rem}
+  .cs-note{font-size:1.1rem;margin:0 0 14px}
+  .cs-names{border-top:2px solid var(--bg);padding-top:14px;font-size:1.1rem;line-height:1.75}
+  .cs-names b{font-family:var(--display);color:var(--navy)}
+  @media(max-width:820px){.cs-card{grid-template-columns:1fr}.cs-body{padding:22px 20px 26px}}
+</style>
+
+{% for s in seasons %}
+  <h2 class="cs-season">{{ s.label }}</h2>
+  {% for c in s.champs %}
+  <article class="cs-card {{ c.division }}{% if not c.image %} nophoto{% endif %}">
+    {% if c.image %}<div class="cs-photo"><img src="{{ c.image }}" alt="{{ c.team }}, {{ c.division|title }} Division champions, {{ s.label }}" loading="lazy"></div>{% endif %}
+    <div class="cs-body">
+      {% if c.division %}<span class="cs-div {{ c.division }}">{{ c.division }} Division</span>{% endif %}
+      <div class="cs-team">{{ c.team }}</div>
+      {% if c.title %}<div class="cs-title">&#127942; {{ c.title }}</div>{% endif %}
+      {% if c.record or c.manager %}
+      <div class="cs-facts">
+        {% if c.record %}<div><b>Record</b><span>{{ c.record }}</span></div>{% endif %}
+        {% if c.manager %}<div><b>Manager</b><span>{{ c.manager }}</span></div>{% endif %}
+      </div>
+      {% endif %}
+      {% if c.note %}<p class="cs-note">{{ c.note }}</p>{% endif %}
+      {% if c.lines %}
+      <div class="cs-names">
+        {% for label, text in c.lines %}<div>{% if label %}<b>{{ label }}:</b> {% endif %}{{ text }}</div>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+{% else %}
+  <p>No champions have been added yet.</p>
+{% endfor %}
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="/">&larr; Back to home</a>{% endblock %}
