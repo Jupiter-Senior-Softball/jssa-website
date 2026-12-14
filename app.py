@@ -190,9 +190,18 @@ def home():
         views = sheets.home_view_count()
     except Exception:
         views = None
-    # Newest season on the Season Champions page, e.g. "Fall 2026".
+    # Congratulations line for the season band, e.g. "Fall 2026". Only shown
+    # when the newest season on the Season Champions page is the season the
+    # homepage band is currently showing (same season word and year), so the
+    # Fall champions don't linger once the band switches to Winter.
+    champ_season = ""
     try:
-        champ_season = champion_seasons()[0]["label"]
+        latest = champion_seasons()[0]["label"]
+        band = (sheets.season_name() or "").lower()
+        word = latest.split()[0].lower()
+        year = re.search(r"\d{4}", latest)
+        if word in band and year and year.group(0) in band:
+            champ_season = latest
     except Exception:
         champ_season = ""
     return render_template("index.html", notices=notices,
