@@ -2236,6 +2236,20 @@ def _board_invalidate():
         _board_cache["ts"] = 0.0
 
 
+def board_sort_key(name, role, division, order=0):
+    """The board's fixed display order, so nobody has to renumber anything:
+      1. officers (no division): Commissioner, then Vice Commissioner, then any
+         other officer (Executive Director...), in their stored order;
+      2. then the Red, White and Blue directors, each division in turn;
+      3. directors within a division alphabetically by last name."""
+    r = _clean(role).lower()
+    d = _board_div(division)
+    if not d:
+        rank = 0 if r == "commissioner" else 1 if "vice" in r else 2
+        return (0, rank, order, last_name_sort_key(name))
+    return (1, ("red", "white", "blue").index(d), 0, last_name_sort_key(name))
+
+
 def board_members():
     """Active board members, ordered. [] if not set up -> homepage falls back."""
     now = time.time()
@@ -2262,7 +2276,8 @@ def board_members():
                     "initials": _initials(name),
                     "order": _to_int(r.get("order")),
                 })
-            out.sort(key=lambda m: m["order"])
+            out.sort(key=lambda m: board_sort_key(
+                m["name"], m["role"].split("\u00b7")[0], m["division"], m["order"]))
         with _lock:
             _board_cache["data"] = out
             _board_cache["ts"] = now
@@ -2277,7 +2292,8 @@ def list_board_members():
     ws = _board_worksheet()
     out = [{k: rec.get(k, "") for k in BOARD_HEADERS}
            for rec in ws.get_all_records(expected_headers=BOARD_HEADERS)]
-    out.sort(key=lambda r: _to_int(r.get("order")))
+    out.sort(key=lambda r: board_sort_key(
+        r.get("name"), r.get("role"), r.get("division"), _to_int(r.get("order"))))
     return out
 
 
