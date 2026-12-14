@@ -6421,6 +6421,129 @@ def add_umpire_signup(f):
     ws.append_row(row, value_input_option="RAW")
 
 
+# Who hears about a new umpire sign-up: the commissioner, plus the directors of
+# each division the volunteer ticked. Read from the control sheet's
+# "Board Members" tab (Name, Title - Phone, Active, Sort Order, Email), where the
+# division is written in the title: "Director - RED Division".
+BOARD_CONTACTS_TAB = "Board Members"
+_DIVISION_WORD = re.compile(r"\b(red|white|blue)\b", re.I)
+
+
+def board_contacts(rows):
+    """Turn the raw Board Members rows into [{name, title, email, division,
+    commissioner}], active people only. `division` is 'Red'/'White'/'Blue' or ''.
+    Columns are found by their heading, so reordering them is harmless."""
+    if not rows:
+        return []
+    head = [_clean(h).lower() for h in rows[0]]
+
+    def col(prefix):
+        for i, h in enumerate(head):
+            if h.startswith(prefix):
+                return i
+        return -1
+
+    c_name, c_title = col("name"), col("title")
+    c_active, c_email = col("active"), col("email")
+    if min(c_name, c_title, c_email) < 0:
+        return []
+    out = []
+    for r in rows[1:]:
+        def cell(i):
+            return _clean(r[i]) if 0 <= i < len(r) else ""
+        name = cell(c_name)
+        if not name:
+            continue
+        if c_active >= 0 and not _is_true(cell(c_active)):
+            continue
+        title = cell(c_title)
+        m = _DIVISION_WORD.search(title) if "director" in title.lower() else None
+        out.append({"name": name, "title": title, "email": cell(c_email),
+                    "division": m.group(1).title() if m else "",
+                    "commissioner": title.strip().lower() == "commissioner"})
+    return out
+
+
+def umpire_signup_recipients(divisions, contacts):
+    """(people, problems) for a sign-up. `people` is [{name, email, why}], one
+    entry per person even if they qualify twice. `problems` are plain
+    sentences about anyone who should have been included but can't be."""
+    people, problems, seen = [], [], set()
+
+    def add(c, why):
+        if not _looks_like_one_email(c["email"]):
+            problems.append("%s (%s) has no usable email address on the Board "
+                            "Members tab, so was not emailed." % (c["name"], why))
+            return
+        key = c["email"].lower()
+        if key not in seen:
+            seen.add(key)
+            people.append({"name": c["name"], "email": c["email"], "why": why})
+
+    commissioners = [c for c in contacts if c["commissioner"]]
+    if not commissioners:
+        problems.append("No active Commissioner was found on the Board Members tab.")
+    for c in commissioners:
+        add(c, "Commissioner")
+    for d in divisions:
+        found = [c for c in contacts if c["division"] == d]
+        if not found:
+            problems.append("No active %s Division directors were found on the "
+                            "Board Members tab." % d)
+        for c in found:
+            add(c, "%s Division director" % d)
+    return people, problems
+
+
+def notify_umpire_signup(f):
+    """Email the commissioner and the matching division directors about a new
+    sign-up, through the same league Gmail sender the cancellations use. Never
+    raises: a mail problem must not undo a sign-up that was saved. Returns
+    {'ok', 'sent', 'error'}."""
+    try:
+        if not (CONTROL_SHEET_ID and _SA_JSON):
+            return {"ok": False, "sent": 0, "error": "sheet not connected"}
+        rows = _control_sheet(readonly=True).worksheet(
+            BOARD_CONTACTS_TAB).get_all_values()
+        people, problems = umpire_signup_recipients(
+            f["divisions"], board_contacts(rows))
+        settings = cancellation_settings()
+        urls = [u for u in (settings.get("sender_url"),
+                            settings.get("overflow_url")) if u]
+        if not urls:
+            return {"ok": False, "sent": 0, "error": "no sender configured"}
+        if not people:
+            return {"ok": False, "sent": 0, "error": "; ".join(problems)}
+        divs = ", ".join(f["divisions"])
+        lines = ["A member has volunteered to umpire.", "",
+                 "Name:        " + f["name"],
+                 "Phone:       " + f["phone"],
+                 "Email:       " + f["email"],
+                 "Divisions:   " + divs,
+                 "Position:    " + f["position"],
+                 "Experience:  " + f["experience"],
+                 "Notes:       " + (f["notes"] or "(none)"),
+                 "Waiver:      says they have signed it",
+                 "On the registered-members list: " +
+                 ("yes" if is_registered_member(f["name"]) else "not found - please check"),
+                 "", "To approve them, add their name to the Umpires tab. "
+                     "Every sign-up is also on the Umpire Sign-Ups tab.", "",
+                 "Sent to: " + ", ".join("%s (%s)" % (p["name"], p["why"])
+                                         for p in people)]
+        if problems:
+            lines += ["", "PLEASE NOTE:"] + ["- " + p for p in problems]
+        subject = "New volunteer umpire: %s (%s)" % (f["name"], divs)
+        result = {"ok": False, "sent": 0, "error": "no sender answered"}
+        for url in urls:   # main sender first, the backup only if it fails
+            result = _post_to_sender(url, subject, "\n".join(lines),
+                                     [p["email"] for p in people])
+            if result.get("ok") and result.get("sent"):
+                break
+        return result
+    except Exception as e:
+        return {"ok": False, "sent": 0, "error": str(e)}
+
+
 def _ensure_umpire_columns(ws, hi, cols, rows):
     """Add 'Umpire 1' / 'Umpire 2' headers to the right of the Schedule tab's
     header row if they aren't there yet. Returns the updated column map."""

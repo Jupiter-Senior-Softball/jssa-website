@@ -1047,6 +1047,12 @@ def umpire_signup():
                 sheets.add_umpire_signup(values)
                 ctx["done"] = True
                 ctx["values"] = {"name": values["name"]}
+                # The sign-up is safely saved; telling the board is a bonus and
+                # must never turn a saved sign-up into an error for the volunteer.
+                note = sheets.notify_umpire_signup(values)
+                if not note.get("ok"):
+                    app.logger.warning("umpire sign-up email not sent: %s",
+                                       note.get("error"))
             except Exception:
                 app.logger.exception("umpire sign-up could not be saved")
                 ctx["problem"] = ("Sorry, we couldn't save your sign-up just now. "
