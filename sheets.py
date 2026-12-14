@@ -6422,45 +6422,47 @@ def add_umpire_signup(f):
 
 
 # Who hears about a new umpire sign-up: the commissioner, plus the directors of
-# each division the volunteer ticked. Read from the control sheet's
-# "Board Members" tab (Name, Title - Phone, Active, Sort Order, Email), where the
-# division is written in the title: "Director - RED Division".
-BOARD_CONTACTS_TAB = "Board Members"
-_DIVISION_WORD = re.compile(r"\b(red|white|blue)\b", re.I)
+# each division the volunteer ticked. The people come from the Board Portal's
+# "Board of Directors" list (the one place the board is kept up to date); their
+# email addresses come from the member directory, matched by name.
+def _first_last(name):
+    words = _name_key(name).split()
+    return (words[0], words[-1]) if len(words) >= 2 else ("", "")
 
 
-def board_contacts(rows):
-    """Turn the raw Board Members rows into [{name, title, email, division,
-    commissioner}], active people only. `division` is 'Red'/'White'/'Blue' or ''.
-    Columns are found by their heading, so reordering them is harmless."""
-    if not rows:
-        return []
-    head = [_clean(h).lower() for h in rows[0]]
+def board_contacts(board=None, players=None):
+    """The active board as [{name, title, email, division, commissioner}].
+    `division` is 'Red'/'White'/'Blue' or ''. A person's email is found in the
+    member directory by full name; failing that by last name plus the first
+    letter of the first name (so 'Richard' still finds 'Richie'), but only when
+    that points to exactly one person. No match leaves the email blank."""
+    board = board_members() if board is None else board
+    players = (player_directory().get("players", [])
+               if players is None else players)
+    by_full, by_short = {}, {}
+    for p in players:
+        if not p.get("email"):
+            continue
+        by_full.setdefault(_name_key(p.get("name")), p)
+        f, l = _first_last(p.get("name"))
+        if l:
+            by_short.setdefault((f[:1], l), []).append(p)
 
-    def col(prefix):
-        for i, h in enumerate(head):
-            if h.startswith(prefix):
-                return i
-        return -1
-
-    c_name, c_title = col("name"), col("title")
-    c_active, c_email = col("active"), col("email")
-    if min(c_name, c_title, c_email) < 0:
-        return []
     out = []
-    for r in rows[1:]:
-        def cell(i):
-            return _clean(r[i]) if 0 <= i < len(r) else ""
-        name = cell(c_name)
+    for m in board:
+        name = _clean(m.get("name"))
         if not name:
             continue
-        if c_active >= 0 and not _is_true(cell(c_active)):
-            continue
-        title = cell(c_title)
-        m = _DIVISION_WORD.search(title) if "director" in title.lower() else None
-        out.append({"name": name, "title": title, "email": cell(c_email),
-                    "division": m.group(1).title() if m else "",
-                    "commissioner": title.strip().lower() == "commissioner"})
+        hit = by_full.get(_name_key(name))
+        if not hit:
+            f, l = _first_last(name)
+            cands = by_short.get((f[:1], l), [])
+            hit = cands[0] if len(cands) == 1 else None
+        role = _clean(m.get("role")).split("\u00b7")[0].strip()
+        out.append({"name": name, "title": role,
+                    "email": _clean(hit.get("email")) if hit else "",
+                    "division": _clean(m.get("division")).title(),
+                    "commissioner": role.lower() == "commissioner"})
     return out
 
 
@@ -6472,8 +6474,8 @@ def umpire_signup_recipients(divisions, contacts):
 
     def add(c, why):
         if not _looks_like_one_email(c["email"]):
-            problems.append("%s (%s) has no usable email address on the Board "
-                            "Members tab, so was not emailed." % (c["name"], why))
+            problems.append("%s (%s) has no email address in the member "
+                            "directory, so was not emailed." % (c["name"], why))
             return
         key = c["email"].lower()
         if key not in seen:
@@ -6482,14 +6484,14 @@ def umpire_signup_recipients(divisions, contacts):
 
     commissioners = [c for c in contacts if c["commissioner"]]
     if not commissioners:
-        problems.append("No active Commissioner was found on the Board Members tab.")
+        problems.append("No active Commissioner was found on the Board of Directors list.")
     for c in commissioners:
         add(c, "Commissioner")
     for d in divisions:
         found = [c for c in contacts if c["division"] == d]
         if not found:
             problems.append("No active %s Division directors were found on the "
-                            "Board Members tab." % d)
+                            "Board of Directors list." % d)
         for c in found:
             add(c, "%s Division director" % d)
     return people, problems
@@ -6503,10 +6505,8 @@ def notify_umpire_signup(f):
     try:
         if not (CONTROL_SHEET_ID and _SA_JSON):
             return {"ok": False, "sent": 0, "error": "sheet not connected"}
-        rows = _control_sheet(readonly=True).worksheet(
-            BOARD_CONTACTS_TAB).get_all_values()
         people, problems = umpire_signup_recipients(
-            f["divisions"], board_contacts(rows))
+            f["divisions"], board_contacts())
         settings = cancellation_settings()
         urls = [u for u in (settings.get("sender_url"),
                             settings.get("overflow_url")) if u]

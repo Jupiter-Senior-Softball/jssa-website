@@ -5,19 +5,33 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 os.environ["SECRET_KEY"] = "t"; os.environ["ADMIN_PASSWORD"] = "t"
 import sheets, app as webapp
 
-H = ["Name", "Title - Phone", "Active", "Sort Order", "Email"]
-ROWS = [H,
- ["Richie Sewell", "Commissioner", "Yes", "1", "rich@example.com"],
- ["John Cariero", "Vice Commissioner", "Yes", "2", "vc@example.com"],
- ["Steven Klein", "Executive Director", "Yes", "3", "ed@example.com"],
- ["Steve Gibelli", "Director - RED Division", "Yes", "4", "sg@example.com"],
- ["Mike Igneri", "Director - RED Division", "Yes", "5", "mi@example.com"],
- ["Jay Stollman", "Director, WHITE Division", "Yes", "7", "js@example.com"],
- ["Gone Guy", "Director, WHITE Division", "No", "8", "gone@example.com"],
- ["Ron Bialosky", "Director, BLUE Division", "Yes", "10", "rb@example.com"],
- ["No Email", "Director, BLUE Division", "Yes", "11", ""],
- ["", "", "", "", ""]]
-C = sheets.board_contacts(ROWS)
+BOARD = [  # what the Board Portal's Board of Directors list holds (active only)
+ {"name": "Richard Sewell", "role": "Commissioner", "division": ""},
+ {"name": "John Cariero", "role": "Vice Commissioner", "division": ""},
+ {"name": "Steven Klein", "role": "Executive Director", "division": ""},
+ {"name": "Steve Gibelli", "role": "Director", "division": "red"},
+ {"name": "Mike Igneri", "role": "Director \u00b7 Red", "division": "red"},
+ {"name": "Jay Stollman", "role": "Director", "division": "white"},
+ {"name": "Ron Bialosky", "role": "Director", "division": "blue"},
+ {"name": "No Email", "role": "Director", "division": "blue"},
+]
+DIRECTORY = [  # the member directory: names and emails
+ {"name": "Richie Sewell", "email": "rich@example.com"},   # nickname
+ {"name": "John Cariero", "email": "vc@example.com"},
+ {"name": "Steven Klein", "email": "ed@example.com"},
+ {"name": "Steve  Gibelli", "email": "sg@example.com"},
+ {"name": "Mike Igneri", "email": "mi@example.com"},
+ {"name": "Jay Stollman", "email": "js@example.com"},
+ {"name": "Ron Bialosky", "email": "rb@example.com"},
+ {"name": "Bob Smith", "email": "bs@example.com"},
+ {"name": "Bill Smith", "email": "bills@example.com"},
+]
+C = sheets.board_contacts(BOARD, DIRECTORY)
+assert [c["email"] for c in C if c["name"] == "Richard Sewell"] == ["rich@example.com"]
+print("Richard on the board finds Richie's email:", True)
+amb = sheets.board_contacts([{"name": "Robert Smith", "role": "Director", "division": "red"}], DIRECTORY)
+assert amb[0]["email"] == ""
+print("two possible Smiths: no guessing         :", True)
 
 def who(divs):
     people, problems = sheets.umpire_signup_recipients(divs, C)
@@ -29,7 +43,7 @@ print("Red -> commissioner + Red directors only :", True)
 
 e, p = who(["White"])
 assert e == ["rich@example.com", "js@example.com"], e      # inactive left out
-print("White skips the inactive director        :", True)
+print("White -> commissioner + White director   :", True)
 
 e, p = who(["Blue"])
 assert e == ["rich@example.com", "rb@example.com"]
@@ -47,12 +61,9 @@ assert e == [] and len(p) == 2
 print("empty tab: explained, no crash           :", True)
 
 # whole flow with a fake sheet and fake sender
-class WS:
-    def get_all_values(self): return ROWS
-class SH:
-    def worksheet(self, n): assert n == "Board Members"; return WS()
 sheets.CONTROL_SHEET_ID = "x"; sheets._SA_JSON = "{}"
-sheets._control_sheet = lambda readonly=True: SH()
+sheets.board_members = lambda: BOARD
+sheets.player_directory = lambda: {"players": DIRECTORY}
 sheets.cancellation_settings = lambda: {"sender_url": "https://main/exec?key=k", "overflow_url": ""}
 sheets.is_registered_member = lambda n: False
 posts = []
@@ -69,7 +80,7 @@ print("email built and handed to the sender     :", True)
 # a mail failure never breaks the sign-up
 sheets.add_umpire_signup = lambda v: None
 def boom(*a, **k): raise RuntimeError("Google down")
-sheets._control_sheet = boom
+sheets.board_members = boom
 r = sheets.notify_umpire_signup(F)
 assert r["ok"] is False
 webapp.app.config["TESTING"] = True
