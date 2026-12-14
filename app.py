@@ -190,10 +190,15 @@ def home():
         views = sheets.home_view_count()
     except Exception:
         views = None
+    # Newest season on the Season Champions page, e.g. "Fall 2026".
+    try:
+        champ_season = champion_seasons()[0]["label"]
+    except Exception:
+        champ_season = ""
     return render_template("index.html", notices=notices,
                            teams_posted=teams_posted, blackboard=blackboard,
                            board=board, sponsors=sponsor_list,
-                           views=views)
+                           views=views, champ_season=champ_season)
 
 
 @app.route("/pickup")

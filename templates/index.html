@@ -298,22 +298,18 @@
   .sponsor-cta{text-align:center;margin-top:30px}
   @media(max-width:820px){.logo-grid{grid-template-columns:repeat(3,1fr)}.spotlight{flex-direction:column;text-align:center}}
   @media(max-width:560px){.logo-grid{grid-template-columns:repeat(2,1fr)}}
-  /* ====== CHAMPIONS CARD (Fall 2026) ======
-     To remove it: delete this CSS block and the <section id="champions"> below. */
-  #champions{padding:38px 0 8px}
-  .champ-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:0 10px 30px rgba(22,35,63,.16);border-top:8px solid var(--red)}
-  .champ-photo{background:var(--navy)}
-  .champ-photo img{width:100%;height:100%;object-fit:cover}
-  .champ-body{padding:34px 34px 38px;display:flex;flex-direction:column;justify-content:center}
-  .champ-eyebrow{font-family:var(--display);font-weight:800;font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;color:var(--red)}
-  .champ-body h2{font-size:clamp(1.9rem,4vw,2.7rem);font-weight:800;margin:10px 0 8px;color:var(--navy)}
-  .champ-sub{font-family:var(--display);font-weight:700;font-size:1.35rem;color:var(--blue);margin-bottom:14px}
-  .champ-body p{font-size:1.15rem;color:var(--text)}
-  .champ-names{margin-top:18px;padding-top:16px;border-top:2px solid var(--bg);font-size:1.15rem}
-  .champ-names b{font-family:var(--display);color:var(--navy)}
-  .champ-names{line-height:1.7}
-  @media(max-width:820px){.champ-card{grid-template-columns:1fr}.champ-body{padding:26px 22px 30px}}
-
+  /* ====== CHAMPIONS BANNER ======
+     A compact congratulations that always names the newest season on the
+     Season Champions page. To remove it: delete this CSS block and the
+     <section id="champions"> below. */
+  #champions{padding:30px 0 6px}
+  .champ-card{background:#fff;border-radius:var(--radius);box-shadow:0 8px 24px rgba(22,35,63,.12);border-top:6px solid var(--red);
+    padding:22px 28px 26px;text-align:center;max-width:760px;margin:0 auto}
+  .champ-eyebrow{font-family:var(--display);font-weight:800;font-size:.85rem;letter-spacing:.12em;text-transform:uppercase;color:var(--red)}
+  .champ-card h2{font-size:clamp(1.5rem,3.2vw,2.1rem);font-weight:800;margin:8px 0 6px;color:var(--navy)}
+  .champ-card p{font-size:1.1rem;color:var(--text);margin:0 0 16px}
+  .champ-card .btn{white-space:nowrap}
+  @media(max-width:480px){.champ-card{padding:20px 16px 24px}.champ-card .btn{padding:0 14px;font-size:.95rem}}
   .highlights{background:var(--bg)}
   .upload-cta{display:flex;flex-wrap:wrap;align-items:center;gap:16px;justify-content:space-between;background:linear-gradient(120deg,#16233f,#22335a);border-radius:var(--radius);padding:22px 26px;margin-bottom:22px;color:#fff}
   .upload-cta .ut b{display:block;font-family:var(--display);font-size:1.18rem;font-weight:800;color:#fff}
@@ -612,24 +608,19 @@
 </section>
 
 
-<!-- ============ CHAMPIONS (Fall 2026 Red Division) ============ -->
-<section class="block" id="champions" aria-label="Fall 2026 Red Division champions">
+<!-- ============ CHAMPIONS BANNER ============ -->
+{% if champ_season %}
+<section class="block" id="champions" aria-label="Season champions">
   <div class="wrap">
     <div class="champ-card">
-      <div class="champ-photo">
-        <img src="/static/fall-2026-red-champions.jpg" alt="The Bad Moon Rising team in blue Jupiter Senior Softball jerseys, posing on the infield" width="1206" height="1195">
-      </div>
-      <div class="champ-body">
-        <div class="champ-eyebrow">&#127942; Congratulations &#127942;</div>
-        <h2>Bad Moon Rising</h2>
-        <div class="champ-sub">Red Division &middot; Fall 2026 Regular Season Champions</div>
-        <p>A great season, gentlemen &mdash; well earned! Congratulations from everyone at the JSSA.</p>
-        <div class="champ-names"><b>Back row:</b> Paul Brown, Alan Hazard, Tim Brown, Chris Cannon, Joe Elicone, Mike Parenti, Vic Rotondi<br><b>Front row:</b> Mike Igneri, Tom Cosentino, Chris Okolichany, Gary Newman, Tony Crease</div>
-        <p style="margin-top:18px"><a class="btn btn-red" href="/champions">See all season champions &rarr;</a></p>
-      </div>
+      <div class="champ-eyebrow">&#127942; Congratulations &#127942;</div>
+      <h2>Our {{ champ_season }} Season Champions</h2>
+      <p>Well played, everyone! See every JSSA champion, past and present.</p>
+      <a class="btn btn-red" href="/champions">See all season champions &rarr;</a>
     </div>
   </div>
 </section>
+{% endif %}
 
 <!-- ============ QUICK LINKS AND FORMS (now on the dark navy background) ============ -->
 <section class="block" id="getin">
