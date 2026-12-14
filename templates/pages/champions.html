@@ -23,9 +23,9 @@
   .cs-facts b{display:block;font-family:var(--display);font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
   .cs-facts span{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.3rem}
   .cs-note{font-size:1.1rem;margin:0 0 14px}
-  .cs-names{border-top:2px solid var(--bg);padding-top:14px;font-size:1.1rem;line-height:1.75}
+  .cs-names{grid-column:1/-1;border-top:2px solid var(--bg);padding:18px 30px 24px;font-size:1.15rem;line-height:1.8}
   .cs-names b{font-family:var(--display);color:var(--navy)}
-  @media(max-width:820px){.cs-card{grid-template-columns:1fr}.cs-body{padding:22px 20px 26px}}
+  @media(max-width:820px){.cs-card{grid-template-columns:1fr}.cs-body{padding:22px 20px 8px}.cs-names{padding:14px 20px 24px}}
 </style>
 
 {% for s in seasons %}
@@ -44,12 +44,12 @@
       </div>
       {% endif %}
       {% if c.note %}<p class="cs-note">{{ c.note }}</p>{% endif %}
-      {% if c.lines %}
-      <div class="cs-names">
-        {% for label, text in c.lines %}<div>{% if label %}<b>{{ label }}:</b> {% endif %}{{ text }}</div>{% endfor %}
-      </div>
-      {% endif %}
     </div>
+    {% if c.lines %}
+    <div class="cs-names">
+      {% for label, text in c.lines %}<div>{% if label %}<b>{{ label }}:</b> {% endif %}{{ text }}</div>{% endfor %}
+    </div>
+    {% endif %}
   </article>
   {% endfor %}
 {% else %}
