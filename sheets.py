@@ -6421,6 +6421,129 @@ def add_umpire_signup(f):
     ws.append_row(row, value_input_option="RAW")
 
 
+# Who hears about a new umpire sign-up: the commissioner, plus the directors of
+# each division the volunteer ticked. The people come from the Board Portal's
+# "Board of Directors" list (the one place the board is kept up to date); their
+# email addresses come from the member directory, matched by name.
+def _first_last(name):
+    words = _name_key(name).split()
+    return (words[0], words[-1]) if len(words) >= 2 else ("", "")
+
+
+def board_contacts(board=None, players=None):
+    """The active board as [{name, title, email, division, commissioner}].
+    `division` is 'Red'/'White'/'Blue' or ''. A person's email is found in the
+    member directory by full name; failing that by last name plus the first
+    letter of the first name (so 'Richard' still finds 'Richie'), but only when
+    that points to exactly one person. No match leaves the email blank."""
+    board = board_members() if board is None else board
+    players = (player_directory().get("players", [])
+               if players is None else players)
+    by_full, by_short = {}, {}
+    for p in players:
+        if not p.get("email"):
+            continue
+        by_full.setdefault(_name_key(p.get("name")), p)
+        f, l = _first_last(p.get("name"))
+        if l:
+            by_short.setdefault((f[:1], l), []).append(p)
+
+    out = []
+    for m in board:
+        name = _clean(m.get("name"))
+        if not name:
+            continue
+        hit = by_full.get(_name_key(name))
+        if not hit:
+            f, l = _first_last(name)
+            cands = by_short.get((f[:1], l), [])
+            hit = cands[0] if len(cands) == 1 else None
+        role = _clean(m.get("role")).split("\u00b7")[0].strip()
+        out.append({"name": name, "title": role,
+                    "email": _clean(hit.get("email")) if hit else "",
+                    "division": _clean(m.get("division")).title(),
+                    "commissioner": role.lower() == "commissioner"})
+    return out
+
+
+def umpire_signup_recipients(divisions, contacts):
+    """(people, problems) for a sign-up. `people` is [{name, email, why}], one
+    entry per person even if they qualify twice. `problems` are plain
+    sentences about anyone who should have been included but can't be."""
+    people, problems, seen = [], [], set()
+
+    def add(c, why):
+        if not _looks_like_one_email(c["email"]):
+            problems.append("%s (%s) has no email address in the member "
+                            "directory, so was not emailed." % (c["name"], why))
+            return
+        key = c["email"].lower()
+        if key not in seen:
+            seen.add(key)
+            people.append({"name": c["name"], "email": c["email"], "why": why})
+
+    commissioners = [c for c in contacts if c["commissioner"]]
+    if not commissioners:
+        problems.append("No active Commissioner was found on the Board of Directors list.")
+    for c in commissioners:
+        add(c, "Commissioner")
+    for d in divisions:
+        found = [c for c in contacts if c["division"] == d]
+        if not found:
+            problems.append("No active %s Division directors were found on the "
+                            "Board of Directors list." % d)
+        for c in found:
+            add(c, "%s Division director" % d)
+    return people, problems
+
+
+def notify_umpire_signup(f):
+    """Email the commissioner and the matching division directors about a new
+    sign-up, through the same league Gmail sender the cancellations use. Never
+    raises: a mail problem must not undo a sign-up that was saved. Returns
+    {'ok', 'sent', 'error'}."""
+    try:
+        if not (CONTROL_SHEET_ID and _SA_JSON):
+            return {"ok": False, "sent": 0, "error": "sheet not connected"}
+        people, problems = umpire_signup_recipients(
+            f["divisions"], board_contacts())
+        settings = cancellation_settings()
+        urls = [u for u in (settings.get("sender_url"),
+                            settings.get("overflow_url")) if u]
+        if not urls:
+            return {"ok": False, "sent": 0, "error": "no sender configured"}
+        if not people:
+            return {"ok": False, "sent": 0, "error": "; ".join(problems)}
+        divs = ", ".join(f["divisions"])
+        lines = ["A member has volunteered to umpire.", "",
+                 "Name:        " + f["name"],
+                 "Phone:       " + f["phone"],
+                 "Email:       " + f["email"],
+                 "Divisions:   " + divs,
+                 "Position:    " + f["position"],
+                 "Experience:  " + f["experience"],
+                 "Notes:       " + (f["notes"] or "(none)"),
+                 "Waiver:      says they have signed it",
+                 "On the registered-members list: " +
+                 ("yes" if is_registered_member(f["name"]) else "not found - please check"),
+                 "", "To approve them, add their name to the Umpires tab. "
+                     "Every sign-up is also on the Umpire Sign-Ups tab.", "",
+                 "Sent to: " + ", ".join("%s (%s)" % (p["name"], p["why"])
+                                         for p in people)]
+        if problems:
+            lines += ["", "PLEASE NOTE:"] + ["- " + p for p in problems]
+        subject = "New volunteer umpire: %s (%s)" % (f["name"], divs)
+        result = {"ok": False, "sent": 0, "error": "no sender answered"}
+        for url in urls:   # main sender first, the backup only if it fails
+            result = _post_to_sender(url, subject, "\n".join(lines),
+                                     [p["email"] for p in people])
+            if result.get("ok") and result.get("sent"):
+                break
+        return result
+    except Exception as e:
+        return {"ok": False, "sent": 0, "error": str(e)}
+
+
 def _ensure_umpire_columns(ws, hi, cols, rows):
     """Add 'Umpire 1' / 'Umpire 2' headers to the right of the Schedule tab's
     header row if they aren't there yet. Returns the updated column map."""
