@@ -3191,6 +3191,10 @@ def _control_tabs(sh):
     resp = sh.values_batch_get(ranges)
     out = []
     for title, vr in zip(titles, resp.get("valueRanges", [])):
+        # The next-season preview tab has the same column names as the live
+        # Players tab; keep it out of the live pages' tab search entirely.
+        if title.strip().lower() == NEXT_SEASON_TAB.lower():
+            continue
         out.append((title, vr.get("values", [])))
     return out
 
@@ -6260,9 +6264,10 @@ def archived_season(name):
 # Next-season rosters preview — lets the board post the NEXT season's team
 # rosters (e.g. Winter) while the current season is still being played.
 #   * Lives on its own tab of the control sheet: "Next Season Rosters", with
-#     columns  Division | Team | Player | Manager  (put any mark, e.g. "Yes",
-#     in the Manager cell of one player per team). The tab is only READ here;
-#     it is never matched as the live Players tab (different column names).
+#     the same columns as the Players tab: Team Name | Player First Name |
+#     Player Last Name | Position | Division | Manager (any mark, e.g. "X", in
+#     one player's Manager cell per team). The tab is only READ here, and is
+#     hidden from the live pages' tab search (see _control_tabs).
 #   * The heading ("Winter 2026-27") comes from a "Next Season Name" row on the
 #     Site Settings tab; blank falls back to "Next Season".
 #   * Empty or missing tab = nothing shown anywhere. Clear the tab (or delete
@@ -6271,6 +6276,12 @@ def archived_season(name):
 NEXT_SEASON_TAB = "Next Season Rosters"
 _next_cache = {"data": None, "ts": 0.0}
 _NEXT_TTL = 300  # seconds
+
+
+def _tidy_name(text):
+    """'ricky' -> 'Ricky'. Only fixes a word typed ALL lower case, so names
+    like 'McCrave' or 'DeAngelo' are left alone."""
+    return " ".join(w.capitalize() if w.islower() else w for w in str(text or "").split())
 
 
 def next_season_rosters():
@@ -6288,7 +6299,7 @@ def next_season_rosters():
             hi = None
             for i, r in enumerate(rows):
                 low = [_clean(c).lower() for c in r]
-                if "team" in low and "player" in low:
+                if "team name" in low and "player last name" in low:
                     hi, cols = i, {n: ci for ci, n in enumerate(low) if n}
                     break
             if hi is not None:
@@ -6296,7 +6307,9 @@ def next_season_rosters():
                 bucket, order = {}, []
                 for r in rows[hi + 1:]:
                     g = _row_reader(cols)(r)
-                    team, name = g("team"), g("player")
+                    team = g("team name")
+                    first, last = _tidy_name(g("player first name")), _tidy_name(g("player last name"))
+                    name = (first + " " + last).strip()
                     div = _norm_div(g("division"))
                     if not team or not name or div not in rosters:
                         continue
@@ -6304,12 +6317,13 @@ def next_season_rosters():
                     if key not in bucket:
                         bucket[key] = []
                         order.append(key)
-                    bucket[key].append({"name": name,
+                    bucket[key].append({"name": name, "last": last,
+                                        "position": g("position", "pos"),
                                         "is_manager": bool(g("manager"))})
                 total = 0
                 for (div, team) in order:
                     players = sorted(bucket[(div, team)],
-                                     key=lambda p: p["name"].split()[-1].lower())
+                                     key=lambda p: (p["last"].lower(), p["name"].lower()))
                     total += len(players)
                     rosters[div].append({"team": team, "players": players})
                 if total:

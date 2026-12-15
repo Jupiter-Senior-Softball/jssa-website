@@ -16,6 +16,8 @@
   .tcard ol{list-style:none;padding:0 18px 16px;margin:0}
   .tcard li{padding:8px 0;border-top:1px solid var(--line);font-size:1.1rem;color:var(--navy);
     display:flex;align-items:center;gap:10px}
+  .pn{display:flex;flex-direction:column}
+  .pos{font-size:.9rem;font-weight:600;color:var(--muted)}
   .mgr-badge{margin-left:auto;flex-shrink:0;font-family:var(--display);font-weight:800;
     font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:#fff;
     background:var(--navy);padding:3px 9px;border-radius:6px}
@@ -35,7 +37,7 @@
         <div class="tcount">{{ t.players|length }} player{{ '' if t.players|length == 1 else 's' }}</div>
         <ol>
           {% for p in t.players %}
-          <li>{{ p.name }}{% if p.is_manager %}<span class="mgr-badge">Manager</span>{% endif %}</li>
+          <li><span class="pn">{{ p.name }}{% if p.position %}<span class="pos">{{ p.position }}</span>{% endif %}</span>{% if p.is_manager %}<span class="mgr-badge">Manager</span>{% endif %}</li>
           {% endfor %}
         </ol>
       </div>
