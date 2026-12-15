@@ -958,7 +958,10 @@ def champion_seasons():
         extra = sheets.champion_entries()
     except Exception:
         extra = []
-    key = lambda c: (c["season"].lower(), c["year"], c["division"])
+    # Includes title (e.g. "Regular Season Champions" vs "Playoff Champions")
+    # so a division can have more than one champion per season without one
+    # entry silently replacing the other.
+    key = lambda c: (c["season"].lower(), c["year"], c["division"], c["title"].lower())
     merged = {key(c): dict(c) for c in BUILT_IN_CHAMPIONS}
     for c in extra:
         merged[key(c)] = c
@@ -978,7 +981,8 @@ def champion_seasons():
         groups.setdefault((c["season"], c["year"]), []).append(c)
     out = []
     for (season, year), items in groups.items():
-        items.sort(key=lambda c: _DIV_ORDER.get(c["division"], 9))
+        items.sort(key=lambda c: (_DIV_ORDER.get(c["division"], 9),
+                                   "playoff" in c["title"].lower()))
         out.append({"label": ("%s %s" % (season, year)).strip(),
                     "sort": _champ_sort_key(season, year), "champs": items})
     out.sort(key=lambda g: g["sort"], reverse=True)
