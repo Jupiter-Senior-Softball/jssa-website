@@ -503,6 +503,8 @@
        delete this CSS and the <div class="qb-champs"> block below the title. */
     .qb-titlerow:has(+ .qb-champs){margin-bottom:12px}
     .qb-champs{text-align:center;margin:0 0 26px}
+    .qb-preview-link{color:var(--red,#d8262b);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;display:inline-block;padding:8px 4px}
+    .qb-preview-link:hover,.qb-preview-link:focus{color:var(--navy,#16233f)}
     .qb-champs-msg{font-family:var(--display);font-weight:800;color:var(--navy);font-size:clamp(1.1rem,2.6vw,1.45rem);line-height:1.3}
     .qb-champs-link{display:inline-block;margin-top:6px;font-family:var(--display);font-weight:700;font-size:1.1rem;
       color:var(--red);text-decoration:underline;text-underline-offset:4px;padding:6px 10px;min-height:44px}
@@ -531,8 +533,7 @@
     <div class="qb-titlerow"><span class="qb-stitch" aria-hidden="true"></span><h2 class="qb-season">{{ season_name }}</h2><span class="qb-stitch" aria-hidden="true"></span></div>
     {% if champ_season %}
     <div class="qb-champs">
-      <div class="qb-champs-msg">&#127942; Congratulations to our {{ champ_season }} Season Champions! &#127942;</div>
-      <a class="qb-champs-link" href="/champions">See all season champions &rarr;</a>
+      <a class="qb-champs-msg qb-preview-link" href="/champions">&#127942; Congratulations to our {{ champ_season }} Season Champions! &rarr;</a>
     </div>
     {% endif %}
     <div class="qb-grid">
@@ -556,10 +557,6 @@
     <div class="qb-champs" style="margin-top:26px">
       <a class="qb-champs-msg qb-preview-link" href="/league/next-season">&#128203; Preview the {{ next_season.name }} team rosters here &rarr;</a>
     </div>
-    <style>
-      .qb-preview-link{color:var(--red,#d8262b);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;display:inline-block;padding:8px 4px}
-      .qb-preview-link:hover,.qb-preview-link:focus{color:var(--navy,#16233f)}
-    </style>
     {% endif %}
     {# HIDDEN for now (Dec 2026): the "Countdown to First Pitch / Play Ball!" line.
        To bring it back for the winter 2027 season, change the next line to
