@@ -204,10 +204,15 @@ def home():
             champ_season = latest
     except Exception:
         champ_season = ""
+    try:
+        next_season = sheets.next_season_rosters()
+    except Exception:
+        next_season = None
     return render_template("index.html", notices=notices,
                            teams_posted=teams_posted, blackboard=blackboard,
                            board=board, sponsors=sponsor_list,
-                           views=views, champ_season=champ_season)
+                           views=views, champ_season=champ_season,
+                           next_season=next_season)
 
 
 @app.route("/pickup")
@@ -664,6 +669,22 @@ LEAGUE_SECTIONS = {
 }
 
 
+@app.route("/league/next-season")
+def next_season_page():
+    """Preview of the NEXT season's team rosters, posted while the current
+    season is still being played. Sent back to the Rosters page when nothing
+    is posted."""
+    try:
+        nxt = sheets.next_season_rosters()
+    except Exception:
+        nxt = None
+    if not nxt:
+        return redirect("/league/rosters")
+    return render_template("pages/next-season.html",
+                           page_title="%s Rosters" % nxt["name"],
+                           section_eyebrow="Preview", nxt=nxt)
+
+
 @app.route("/league/past-seasons")
 def past_seasons():
     """Public archive of finished seasons. ?season=Fall%202026 picks one;
@@ -800,9 +821,16 @@ def league_section(section):
             cards = sheets.player_cards()
         except Exception:
             cards = {}
+    nxt = None
+    if section == "rosters":
+        try:
+            nxt = sheets.next_season_rosters()
+        except Exception:
+            nxt = None
     return render_template(template,
                            page_title=title, section_eyebrow=eyebrow,
-                           section=section, season=season, cards=cards)
+                           section=section, season=season, cards=cards,
+                           next_season_preview=nxt)
 
 
 @app.route("/healthz")

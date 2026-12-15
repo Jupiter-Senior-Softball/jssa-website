@@ -6257,6 +6257,75 @@ def archived_season(name):
 
 
 # ----------------------------------------------------------------------------
+# Next-season rosters preview — lets the board post the NEXT season's team
+# rosters (e.g. Winter) while the current season is still being played.
+#   * Lives on its own tab of the control sheet: "Next Season Rosters", with
+#     columns  Division | Team | Player | Manager  (put any mark, e.g. "Yes",
+#     in the Manager cell of one player per team). The tab is only READ here;
+#     it is never matched as the live Players tab (different column names).
+#   * The heading ("Winter 2026-27") comes from a "Next Season Name" row on the
+#     Site Settings tab; blank falls back to "Next Season".
+#   * Empty or missing tab = nothing shown anywhere. Clear the tab (or delete
+#     the rows) to take the preview down. Fails safe to None on any error.
+# ----------------------------------------------------------------------------
+NEXT_SEASON_TAB = "Next Season Rosters"
+_next_cache = {"data": None, "ts": 0.0}
+_NEXT_TTL = 300  # seconds
+
+
+def next_season_rosters():
+    """{'name', 'rosters': {RED/WHITE/BLUE: [{team, players:[{name,is_manager}]}]},
+    'teams', 'players'} or None when no next-season roster is posted."""
+    now = time.time()
+    with _lock:
+        if now - _next_cache["ts"] < _NEXT_TTL:
+            return _next_cache["data"]
+    data = None
+    try:
+        if CONTROL_SHEET_ID and _SA_JSON:
+            sh = _control_sheet(readonly=True)
+            rows = sh.worksheet(NEXT_SEASON_TAB).get_all_values()
+            hi = None
+            for i, r in enumerate(rows):
+                low = [_clean(c).lower() for c in r]
+                if "team" in low and "player" in low:
+                    hi, cols = i, {n: ci for ci, n in enumerate(low) if n}
+                    break
+            if hi is not None:
+                rosters = {"RED": [], "WHITE": [], "BLUE": []}
+                bucket, order = {}, []
+                for r in rows[hi + 1:]:
+                    g = _row_reader(cols)(r)
+                    team, name = g("team"), g("player")
+                    div = _norm_div(g("division"))
+                    if not team or not name or div not in rosters:
+                        continue
+                    key = (div, team)
+                    if key not in bucket:
+                        bucket[key] = []
+                        order.append(key)
+                    bucket[key].append({"name": name,
+                                        "is_manager": bool(g("manager"))})
+                total = 0
+                for (div, team) in order:
+                    players = sorted(bucket[(div, team)],
+                                     key=lambda p: p["name"].split()[-1].lower())
+                    total += len(players)
+                    rosters[div].append({"team": team, "players": players})
+                if total:
+                    data = {"name": _setting("Next Season Name") or "Next Season",
+                            "rosters": rosters,
+                            "teams": sum(len(v) for v in rosters.values()),
+                            "players": total}
+    except Exception:
+        with _lock:
+            return _next_cache["data"]  # keep the last good copy on a hiccup
+    with _lock:
+        _next_cache["data"], _next_cache["ts"] = data, now
+    return data
+
+
+# ----------------------------------------------------------------------------
 # Schedule editor — change a game's date, time, field, or teams, or add a game
 # in a spare row. Open to any signed-in board member (no separate password).
 #

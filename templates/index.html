@@ -552,6 +552,12 @@
         <span class="qb-go">See who's on each team →</span>
       </a>
     </div>
+    {% if next_season %}
+    <div class="qb-champs">
+      <div class="qb-champs-msg">&#128203; Preview: {{ next_season.name }} team rosters are now available!</div>
+      <a class="qb-champs-link" href="/league/next-season">See the {{ next_season.name }} rosters &rarr;</a>
+    </div>
+    {% endif %}
     {% if season_first_pitch %}
     <p class="qb-countdown" id="firstPitch" data-target="{{ season_first_pitch }}">
       ⚾ Countdown to First Pitch: <b class="fp-d">—</b> Days, <b class="fp-h">—</b> Hrs, <b class="fp-m">—</b> Min, <b class="fp-s">—</b> Sec
