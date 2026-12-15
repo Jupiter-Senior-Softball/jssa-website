@@ -553,10 +553,13 @@
       </a>
     </div>
     {% if next_season %}
-    <div class="qb-champs">
-      <div class="qb-champs-msg">&#128203; Preview: {{ next_season.name }} team rosters are now available!</div>
-      <a class="qb-champs-link" href="/league/next-season">Preview the {{ next_season.name }} rosters here &rarr;</a>
+    <div class="qb-champs" style="margin-top:26px">
+      <a class="qb-champs-msg qb-preview-link" href="/league/next-season">&#128203; Preview the {{ next_season.name }} team rosters here &rarr;</a>
     </div>
+    <style>
+      .qb-preview-link{color:var(--red,#d8262b);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;display:inline-block;padding:8px 4px}
+      .qb-preview-link:hover,.qb-preview-link:focus{color:var(--navy,#16233f)}
+    </style>
     {% endif %}
     {# HIDDEN for now (Dec 2026): the "Countdown to First Pitch / Play Ball!" line.
        To bring it back for the winter 2027 season, change the next line to
