@@ -10,46 +10,45 @@
   .cs-card{background:#fff;border-radius:var(--radius);
     overflow:hidden;box-shadow:0 10px 30px rgba(22,35,63,.14);margin:0 0 28px;border-top:8px solid var(--navy)}
   .cs-card.RED{border-top-color:var(--red)} .cs-card.BLUE{border-top-color:var(--blue)}
-  .cs-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 24px 16px}
-  .cs-div{display:inline-block;flex:0 0 auto;font-family:var(--display);font-weight:800;font-size:.95rem;letter-spacing:.08em;
-    text-transform:uppercase;color:#fff;background:var(--navy);padding:6px 14px;border-radius:8px}
+  .cs-hero{position:relative}
+  .cs-hero img{display:block;width:100%;height:auto}
+  .cs-hero-overlay{position:absolute;left:0;right:0;bottom:0;padding:50px 24px 18px;
+    background:linear-gradient(to top, rgba(10,16,30,.92), rgba(10,16,30,.55) 60%, transparent)}
+  .cs-div{display:inline-block;font-family:var(--display);font-weight:800;font-size:.9rem;letter-spacing:.08em;
+    text-transform:uppercase;color:#fff;background:var(--navy);padding:5px 12px;border-radius:6px;margin-bottom:8px}
   .cs-div.RED{background:var(--red)} .cs-div.BLUE{background:var(--blue)}
-  .cs-head-text{display:flex;flex-direction:column;gap:1px;text-align:right}
-  .cs-card .cs-team{font-family:var(--display);font-weight:800;color:var(--navy);font-size:clamp(1.5rem,3.2vw,2.1rem);line-height:1.15;margin:0}
-  .cs-card .cs-title{font-family:var(--display);font-weight:700;font-size:1.05rem;color:var(--blue);margin:0}
-  .cs-photo{background:var(--navy)}
-  .cs-photo img{display:block;width:100%;height:auto}
-  .cs-body{padding:14px 24px 0;text-align:center}
-  .cs-facts{margin:0}
-  .cs-facts .cs-manager-line{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.5rem}
-  .cs-facts .cs-record-line{font-family:var(--display);font-weight:600;color:var(--muted);font-size:1rem;margin-top:2px}
-  .cs-note{font-size:1.05rem;margin:8px 0 0}
-  .cs-names{border-top:2px solid var(--bg);padding:6px 24px 16px;font-size:1.05rem;line-height:1.55}
+  .cs-team{font-family:var(--display);font-weight:800;color:#fff;font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.08;margin:0 0 4px;
+    text-shadow:0 2px 8px rgba(0,0,0,.35)}
+  .cs-title{font-family:var(--display);font-weight:700;font-size:1.1rem;color:#ffd666;margin:0}
+  .cs-head-noimg{background:var(--navy);padding:36px 24px 22px}
+  .cs-head-noimg .cs-team{color:#fff}
+  .cs-note{font-size:1.05rem;margin:14px 24px 0;color:var(--navy)}
+  .cs-names{padding:16px 24px 20px;font-size:1.05rem;line-height:1.55;color:var(--navy)}
   .cs-names b{font-family:var(--display);color:var(--navy)}
-  @media(max-width:820px){.cs-head{padding:16px 20px 12px}.cs-body{padding:14px 20px 8px}.cs-names{padding:8px 20px 14px}}
+  @media(max-width:820px){.cs-hero-overlay{padding:36px 20px 14px}.cs-head-noimg{padding:28px 20px 18px}.cs-names{padding:12px 20px 16px}}
 </style>
 
 {% for s in seasons %}
   <h2 class="cs-season">{{ s.label }}</h2>
   {% for c in s.champs %}
   <article class="cs-card {{ c.division }}">
-    <div class="cs-head">
-      {% if c.division %}<span class="cs-div {{ c.division }}">{{ c.division }} Division</span>{% endif %}
-      <div class="cs-head-text">
+    {% if c.image %}
+    <div class="cs-hero">
+      <img src="{{ c.image }}" alt="{{ c.team }}, {{ c.division|title }} Division champions, {{ s.label }}" loading="lazy">
+      <div class="cs-hero-overlay">
+        {% if c.division %}<span class="cs-div {{ c.division }}">{{ c.division }} Division</span>{% endif %}
         <div class="cs-team">{{ c.team }}</div>
-        {% if c.title %}<div class="cs-title">&#127942; {{ c.title }}</div>{% endif %}
+        {% if c.title %}<div class="cs-title">&#127942; {{ c.title }}{% if c.record %} &mdash; {{ c.record }}{% endif %}</div>{% endif %}
       </div>
     </div>
-    {% if c.image %}<div class="cs-photo"><img src="{{ c.image }}" alt="{{ c.team }}, {{ c.division|title }} Division champions, {{ s.label }}" loading="lazy"></div>{% endif %}
-    <div class="cs-body">
-      {% if c.record or c.manager %}
-      <div class="cs-facts">
-        {% if c.manager %}<div class="cs-manager-line">Manager &mdash; {{ c.manager }}</div>{% endif %}
-        {% if c.record %}<div class="cs-record-line">Regular Season Record &mdash; {{ c.record }}</div>{% endif %}
-      </div>
-      {% endif %}
-      {% if c.note %}<p class="cs-note">{{ c.note }}</p>{% endif %}
+    {% else %}
+    <div class="cs-head-noimg">
+      {% if c.division %}<span class="cs-div {{ c.division }}">{{ c.division }} Division</span>{% endif %}
+      <div class="cs-team">{{ c.team }}</div>
+      {% if c.title %}<div class="cs-title">&#127942; {{ c.title }}{% if c.record %} &mdash; {{ c.record }}{% endif %}</div>{% endif %}
     </div>
+    {% endif %}
+    {% if c.note %}<p class="cs-note">{{ c.note }}</p>{% endif %}
     {% if c.lines %}
     <div class="cs-names">
       {% for label, text in c.lines %}<div>{% if label %}<b>{{ label }}:</b> {% endif %}{{ text }}</div>{% endfor %}
