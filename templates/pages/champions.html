@@ -10,22 +10,22 @@
   .cs-card{background:#fff;border-radius:var(--radius);
     overflow:hidden;box-shadow:0 10px 30px rgba(22,35,63,.14);margin:0 0 28px;border-top:8px solid var(--navy)}
   .cs-card.RED{border-top-color:var(--red)} .cs-card.BLUE{border-top-color:var(--blue)}
-  .cs-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 24px 16px}
+  .cs-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 24px 16px}
   .cs-div{display:inline-block;flex:0 0 auto;font-family:var(--display);font-weight:800;font-size:.95rem;letter-spacing:.08em;
     text-transform:uppercase;color:#fff;background:var(--navy);padding:6px 14px;border-radius:8px}
   .cs-div.RED{background:var(--red)} .cs-div.BLUE{background:var(--blue)}
-  .cs-head-text{display:flex;flex-direction:column;gap:1px}
+  .cs-head-text{display:flex;flex-direction:column;gap:1px;text-align:right}
   .cs-card .cs-team{font-family:var(--display);font-weight:800;color:var(--navy);font-size:clamp(1.5rem,3.2vw,2.1rem);line-height:1.15;margin:0}
   .cs-card .cs-title{font-family:var(--display);font-weight:700;font-size:1.05rem;color:var(--blue);margin:0}
   .cs-photo{background:var(--navy)}
   .cs-photo img{display:block;width:100%;height:auto}
-  .cs-body{padding:16px 24px 10px}
-  .cs-facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 6px}
-  .cs-facts div{font-size:1.05rem}
-  .cs-facts b{display:block;font-family:var(--display);font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .cs-facts span{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.2rem}
-  .cs-note{font-size:1.05rem;margin:0 0 8px}
-  .cs-names{border-top:2px solid var(--bg);padding:10px 24px 16px;font-size:1.05rem;line-height:1.55}
+  .cs-body{padding:14px 24px 0}
+  .cs-facts{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 28px;margin:0}
+  .cs-facts div{font-size:1.2rem}
+  .cs-facts b{display:block;font-family:var(--display);font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .cs-facts span{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.5rem}
+  .cs-note{font-size:1.05rem;margin:8px 0 0}
+  .cs-names{border-top:2px solid var(--bg);padding:6px 24px 16px;font-size:1.05rem;line-height:1.55}
   .cs-names b{font-family:var(--display);color:var(--navy)}
   @media(max-width:820px){.cs-head{padding:16px 20px 12px}.cs-body{padding:14px 20px 8px}.cs-names{padding:8px 20px 14px}}
 </style>
