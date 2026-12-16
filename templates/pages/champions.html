@@ -11,7 +11,8 @@
     overflow:hidden;box-shadow:0 10px 30px rgba(22,35,63,.14);margin:0 0 28px;border-top:8px solid var(--navy)}
   .cs-card.RED{border-top-color:var(--red)} .cs-card.BLUE{border-top-color:var(--blue)}
   .cs-card.nophoto{grid-template-columns:1fr}
-  .cs-photo{background:var(--navy)} .cs-photo img{width:100%;height:auto}
+  .cs-photo{background:var(--navy);aspect-ratio:4/3;overflow:hidden}
+  .cs-photo img{display:block;width:100%;height:100%;object-fit:cover}
   .cs-body{padding:28px 30px 32px}
   .cs-div{display:inline-block;font-family:var(--display);font-weight:800;font-size:.95rem;letter-spacing:.08em;
     text-transform:uppercase;color:#fff;background:var(--navy);padding:6px 14px;border-radius:8px}
