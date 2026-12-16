@@ -10,33 +10,39 @@
   .cs-card{background:#fff;border-radius:var(--radius);
     overflow:hidden;box-shadow:0 10px 30px rgba(22,35,63,.14);margin:0 0 28px;border-top:8px solid var(--navy)}
   .cs-card.RED{border-top-color:var(--red)} .cs-card.BLUE{border-top-color:var(--blue)}
-  .cs-photo{background:var(--navy)}
-  .cs-photo img{display:block;width:100%;height:auto}
-  .cs-body{padding:28px 30px 32px}
-  .cs-div{display:inline-block;font-family:var(--display);font-weight:800;font-size:.95rem;letter-spacing:.08em;
+  .cs-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 24px 16px}
+  .cs-div{display:inline-block;flex:0 0 auto;font-family:var(--display);font-weight:800;font-size:.95rem;letter-spacing:.08em;
     text-transform:uppercase;color:#fff;background:var(--navy);padding:6px 14px;border-radius:8px}
   .cs-div.RED{background:var(--red)} .cs-div.BLUE{background:var(--blue)}
-  .cs-card .cs-team{font-family:var(--display);font-weight:800;color:var(--navy);font-size:clamp(1.9rem,4vw,2.6rem);margin:12px 0 6px;line-height:1.1}
-  .cs-card .cs-title{font-family:var(--display);font-weight:700;font-size:1.25rem;color:var(--blue);margin-bottom:14px}
-  .cs-facts{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0 0 16px}
-  .cs-facts div{font-size:1.1rem}
-  .cs-facts b{display:block;font-family:var(--display);font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .cs-facts span{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.3rem}
-  .cs-note{font-size:1.1rem;margin:0 0 14px}
-  .cs-names{border-top:2px solid var(--bg);padding:18px 30px 24px;font-size:1.15rem;line-height:1.8}
+  .cs-head-text{display:flex;flex-direction:column;gap:1px}
+  .cs-card .cs-team{font-family:var(--display);font-weight:800;color:var(--navy);font-size:clamp(1.5rem,3.2vw,2.1rem);line-height:1.15;margin:0}
+  .cs-card .cs-title{font-family:var(--display);font-weight:700;font-size:1.05rem;color:var(--blue);margin:0}
+  .cs-photo{background:var(--navy)}
+  .cs-photo img{display:block;width:100%;height:auto}
+  .cs-body{padding:16px 24px 10px}
+  .cs-facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 6px}
+  .cs-facts div{font-size:1.05rem}
+  .cs-facts b{display:block;font-family:var(--display);font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .cs-facts span{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.2rem}
+  .cs-note{font-size:1.05rem;margin:0 0 8px}
+  .cs-names{border-top:2px solid var(--bg);padding:10px 24px 16px;font-size:1.05rem;line-height:1.55}
   .cs-names b{font-family:var(--display);color:var(--navy)}
-  @media(max-width:820px){.cs-body{padding:22px 20px 8px}.cs-names{padding:14px 20px 24px}}
+  @media(max-width:820px){.cs-head{padding:16px 20px 12px}.cs-body{padding:14px 20px 8px}.cs-names{padding:8px 20px 14px}}
 </style>
 
 {% for s in seasons %}
   <h2 class="cs-season">{{ s.label }}</h2>
   {% for c in s.champs %}
-  <article class="cs-card {{ c.division }}{% if not c.image %} nophoto{% endif %}">
+  <article class="cs-card {{ c.division }}">
+    <div class="cs-head">
+      {% if c.division %}<span class="cs-div {{ c.division }}">{{ c.division }} Division</span>{% endif %}
+      <div class="cs-head-text">
+        <div class="cs-team">{{ c.team }}</div>
+        {% if c.title %}<div class="cs-title">&#127942; {{ c.title }}</div>{% endif %}
+      </div>
+    </div>
     {% if c.image %}<div class="cs-photo"><img src="{{ c.image }}" alt="{{ c.team }}, {{ c.division|title }} Division champions, {{ s.label }}" loading="lazy"></div>{% endif %}
     <div class="cs-body">
-      {% if c.division %}<span class="cs-div {{ c.division }}">{{ c.division }} Division</span>{% endif %}
-      <div class="cs-team">{{ c.team }}</div>
-      {% if c.title %}<div class="cs-title">&#127942; {{ c.title }}</div>{% endif %}
       {% if c.record or c.manager %}
       <div class="cs-facts">
         {% if c.record %}<div><b>Record</b><span>{{ c.record }}</span></div>{% endif %}
