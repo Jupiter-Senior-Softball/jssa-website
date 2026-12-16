@@ -19,11 +19,10 @@
   .cs-card .cs-title{font-family:var(--display);font-weight:700;font-size:1.05rem;color:var(--blue);margin:0}
   .cs-photo{background:var(--navy)}
   .cs-photo img{display:block;width:100%;height:auto}
-  .cs-body{padding:14px 24px 0}
-  .cs-facts{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 28px;margin:0}
-  .cs-facts div{font-size:1.2rem}
-  .cs-facts b{display:block;font-family:var(--display);font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .cs-facts span{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.5rem}
+  .cs-body{padding:14px 24px 0;text-align:center}
+  .cs-facts{margin:0}
+  .cs-facts .cs-manager-line{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.5rem}
+  .cs-facts .cs-record-line{font-family:var(--display);font-weight:600;color:var(--muted);font-size:1rem;margin-top:2px}
   .cs-note{font-size:1.05rem;margin:8px 0 0}
   .cs-names{border-top:2px solid var(--bg);padding:6px 24px 16px;font-size:1.05rem;line-height:1.55}
   .cs-names b{font-family:var(--display);color:var(--navy)}
@@ -45,8 +44,8 @@
     <div class="cs-body">
       {% if c.record or c.manager %}
       <div class="cs-facts">
-        {% if c.record %}<div><b>Record</b><span>{{ c.record }}</span></div>{% endif %}
-        {% if c.manager %}<div><b>Manager</b><span>{{ c.manager }}</span></div>{% endif %}
+        {% if c.manager %}<div class="cs-manager-line">Manager &mdash; {{ c.manager }}</div>{% endif %}
+        {% if c.record %}<div class="cs-record-line">Regular Season Record &mdash; {{ c.record }}</div>{% endif %}
       </div>
       {% endif %}
       {% if c.note %}<p class="cs-note">{{ c.note }}</p>{% endif %}
