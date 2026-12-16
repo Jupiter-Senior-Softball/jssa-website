@@ -6911,8 +6911,13 @@ def add_schedule_game(form, changed_by):
                 spare = idx + 1
                 break
         if spare is None:
-            return False, ("There are no spare rows left on the Schedule tab. "
-                           "Add some blank rows at the bottom of the tab, then try again.")
+            # Google's API never hands back a tab's trailing all-blank rows, so
+            # "every row we were shown has something in it" just means the sheet
+            # has no games *beyond* what we already read — not that the tab is
+            # literally out of room. The next row past that is always blank.
+            spare = len(rows) + 1
+            if spare > ws.row_count:
+                ws.add_rows(spare - ws.row_count)
         wanted = {col: vals[key] for key, col in _GAME_COLS
                   if col not in UMPIRE_COLS or vals[key]}
         if wanted.get(GAME_TYPE_COL) == "Regular Season":

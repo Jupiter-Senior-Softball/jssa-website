@@ -16,7 +16,11 @@ ROWS = [list(HEAD),
         ["", "", "", "", "", "", "", "", "Scheduled"]]
 
 class FakeWS:
-    def __init__(self): self.writes = []; self.raw = None
+    def __init__(self): self.writes = []; self.raw = None; self.row_count = len(ROWS)
+    def add_rows(self, n):
+        width = max((len(r) for r in ROWS), default=len(HEAD))
+        for _ in range(n): ROWS.append([""] * width)
+        self.row_count = len(ROWS)
     def batch_update(self, data, raw=True, **kw):
         self.raw = raw
         for d in data:
@@ -81,8 +85,9 @@ check("saving with nothing changed writes nothing", ok and not WS.writes)
 ok, msg = sheets.add_schedule_game(form(date="11/2/2026", time="10:30 AM", field="Maplewood Park - West Field", home="Jackals", away="Mick's Picks"), "Tom")
 check("add goes into the first empty row (row 5)", ok and ROWS[4][:6] == ["RED", "11/2/2026", "10:30 AM", "Maplewood Park - West Field", "Jackals", "Mick's Picks"], (msg, ROWS[4]))
 check("the next add uses the next spare row", sheets.add_schedule_game(form(date="11/4/2026", home="Jackals", away="Mick's Picks"), "Tom")[0] and ROWS[5][1] == "11/4/2026")
-ok, msg = sheets.add_schedule_game(form(date="11/9/2026"), "Tom")
-check("no spare rows left: refused with a plain explanation", (not ok) and "spare rows" in msg, msg)
+ok, msg = sheets.add_schedule_game(form(date="11/9/2026", home="Jackals", away="Mick's Picks"), "Tom")
+check("once every known row is full, a new row is appended rather than refused",
+      ok and WS.row_count == 7 and ROWS[6][1] == "11/9/2026", (msg, WS.row_count, ROWS[-1] if ROWS else None))
 
 # ---- umpires --------------------------------------------------------------
 sheets.umpire_options = lambda: {"RED": ["Al Adams", "Bo Baker", "Cy Cole"], "WHITE": ["Dee Dunn"], "BLUE": []}
@@ -108,7 +113,7 @@ check("the same umpire twice is refused", not ok and "same person" in msg, msg)
 ok, msg = bad(umpire1="Al Adams", umpire2="")
 check("clearing umpire 2 is allowed and writes just that cell", ok and WS2.writes == [("%s2" % chr(65 + COLS["umpire 2"]), "")], (msg, WS2.writes))
 ok, msg = sheets.add_schedule_game(form(date="12/1/2026", home="Jackals", away="Mick's Picks", umpire1="Cy Cole"), "Tom")
-check("a game can be added with an umpire", ok or "spare rows" in msg, msg)
+check("a game can be added with an umpire", ok, msg)
 
 # ---- password and pages ---------------------------------------------------
 import app as appmod
