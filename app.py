@@ -2275,6 +2275,7 @@ def admin_schedule():
         "admin/schedule.html", page_title="Edit Schedule & Umpires",
         division=division, games=games, teams=teams[division],
         fields=sheets.game_field_options(), statuses=sheets.SCHEDULE_STATUSES,
+        game_types=sheets.GAME_TYPES,
         umpires=sheets.umpire_options()[division],
         changes=changes, saved=request.args.get("saved"),
         problem=request.args.get("problem"),

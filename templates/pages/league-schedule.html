@@ -28,6 +28,9 @@
     background:var(--blue-tint);color:var(--blue)}
   .gstatus.final{background:#e9f7ee;color:#1c8a44}
   .gstatus.off{background:#fdecec;color:#b91c1c}
+  .gplayoff{display:inline-block;font-family:var(--display);font-weight:800;font-size:.78rem;
+    letter-spacing:.05em;text-transform:uppercase;padding:5px 12px;border-radius:999px;
+    background:var(--red);color:#fff;margin-bottom:6px}
   .gump{font-size:1.05rem;margin-top:8px;color:var(--navy)}
   .gump b{font-family:var(--display)}
   .gump.tbd{color:var(--muted)}
@@ -201,6 +204,7 @@
       {% elif season.umpires_enabled and not final and g.status != 'Cancelled' %}<div class="gump tbd"><b>Umpires:</b> to be announced</div>{% endif %}
     </div>
     <div class="gright">
+      {% if g.is_playoff %}<div><span class="gplayoff">&#127942; Playoff</span></div>{% endif %}
       {% if final %}
         <span class="gstatus final">Final</span>
       {% else %}

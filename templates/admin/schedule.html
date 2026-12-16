@@ -1,6 +1,6 @@
 {% extends "page_base.html" %}
 {% block eyebrow %}Admin{% endblock %}
-{% block sub %}<p class="sub">Change a game's date, time, field, teams or umpires, or add a game. Saving updates the Schedule tab, and the website shows it right away. Games that already have a final score can't be edited here.</p>{% endblock %}
+{% block sub %}<p class="sub">Change a game's date, time, field, teams or umpires, or add a game. Saving updates the Schedule tab, and the website shows it right away. Games that already have a final score can't be edited here. Mark a game "Playoff" under Game type and it's left out of the standings calculation, and tagged on the public schedule page.</p>{% endblock %}
 {% block body %}
 <style>
   html{font-size:112.5%}
@@ -78,6 +78,12 @@
         {% if cur not in statuses %}<option selected>{{ cur }}</option>{% endif %}
         {% for st in statuses %}<option{{ ' selected' if st == cur else '' }}>{{ st }}</option>{% endfor %}
       </select></div>
+    <div><label>Game type</label>
+      <select name="game_type">
+        {% set cur = (g.game_type if g and g.game_type else 'Regular Season') %}
+        {% if cur not in game_types %}<option selected>{{ cur }}</option>{% endif %}
+        {% for gt in game_types %}<option{{ ' selected' if gt == cur else '' }}>{{ gt }}</option>{% endfor %}
+      </select></div>
     {% for n in (1, 2) %}
     {% set key = 'umpire' ~ n %}
     {% set cur = (g[key] if g else '') %}
@@ -108,7 +114,7 @@
   {% for g in games %}
   <div class="egame {{ division }}{{ ' played' if g.played }}">
     {% if g.played %}
-      <div><strong>{{ g.date }} · {{ g.time }} · {{ g.field }}</strong></div>
+      <div><strong>{{ g.date }} · {{ g.time }} · {{ g.field }}</strong>{% if g.game_type == 'Playoff' %} · <strong style="color:var(--red)">Playoff</strong>{% endif %}</div>
       {% if g.umpire1 or g.umpire2 %}<div class="hint">Umpires: {{ [g.umpire1, g.umpire2]|select|join(', ') }}</div>{% endif %}
       <div>{{ g.away }} {{ g.score_away }} &nbsp;at&nbsp; {{ g.home }} {{ g.score_home }} <span class="done">· Final</span></div>
       <div class="hint" style="margin-top:6px">This game has a final score, so it can't be edited here. Scores are changed on the scoring page.</div>

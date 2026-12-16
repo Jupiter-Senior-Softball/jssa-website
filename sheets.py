@@ -3264,6 +3264,8 @@ def _standings_from_schedule(schedule):
         div = g.get("division")
         if div not in table:
             continue
+        if g.get("is_playoff"):
+            continue                              # playoffs don't affect standings
         home, away = g.get("home"), g.get("away")
         ensure(div, home)
         ensure(div, away)
@@ -3732,6 +3734,7 @@ def league_season():
                     # score cells hold 0-0: hide those scores so the schedule and
                     # standings don't count it as played.
                     off = _game_called_off(g("status"))
+                    game_type = g(GAME_TYPE_COL) or "Regular Season"
                     data["schedule"].append({
                         "division": _norm_div(g("division")),
                         "date": g("date"), "dow": _weekday_prefix(g("date")),
@@ -3741,6 +3744,8 @@ def league_season():
                         "score_away": "" if off else g("score away"),
                         "status": g("status"), "called_off": off,
                         "umpires": [u for u in (g("umpire 1"), g("umpire 2")) if u],
+                        "game_type": game_type,
+                        "is_playoff": game_type.strip().lower() == "playoff",
                     })
                 # Only show "Umpires: TBD" once the sheet has the umpire columns.
                 data["umpires_enabled"] = "umpire 1" in cols
@@ -3873,6 +3878,7 @@ def schedule_games_for_scoring():
                 "score_home": g("score home"), "score_away": g("score away"),
                 "status": g("status"),
                 "umpire1": g("umpire 1"), "umpire2": g("umpire 2"),
+                "game_type": g(GAME_TYPE_COL) or "Regular Season",
             })
         # Order for the admin score form: games that still need a score come
         # first, in date order (soonest/next game at the top). Games that
@@ -6364,6 +6370,12 @@ SCHEDULE_FIELDS_SEED = [
     ["Maplewood Park - West Field", "Maplewood Park"],
 ]
 SCHEDULE_STATUSES = ["Scheduled", "Postponed", "Cancelled"]
+# A game's type. Blank/missing on the sheet reads as "Regular Season" (so every
+# existing schedule row keeps working with no edits needed) — only a playoff
+# game needs this column touched. Regular season games keep counting toward the
+# standings; "Playoff" games are left out of the standings calculation.
+GAME_TYPES = ["Regular Season", "Playoff"]
+GAME_TYPE_COL = "game type"
 # Volunteer umpires: one row per umpire, an X under each division they may work.
 UMPIRES_TAB = "Umpires"
 UMPIRES_HEADERS = ["Umpire", "Red", "White", "Blue"]
@@ -6644,6 +6656,20 @@ def _ensure_umpire_columns(ws, hi, cols, rows):
     return cols
 
 
+def _ensure_game_type_column(ws, hi, cols, rows):
+    """Add a 'Game Type' header to the right of the Schedule tab's header row
+    if it isn't there yet. Returns the updated column map."""
+    if GAME_TYPE_COL in cols:
+        return cols
+    cols = dict(cols)
+    width = max(list(cols.values()) + [len(rows[hi]) - 1]) + 1
+    if width + 1 > ws.col_count:
+        ws.add_cols(width + 1 - ws.col_count)
+    ws.update_cell(hi + 1, width + 1, "Game Type")
+    cols[GAME_TYPE_COL] = width
+    return cols
+
+
 def _norm_game_date(text):
     """'10/9/26', '2026-10-19', ... -> '10/19/2026'. None if not a date."""
     d = _parse_game_date(text, datetime.datetime.now(_notice_tz()).date())
@@ -6743,6 +6769,7 @@ def _validated_game(form, existing=None):
     v = {"division": _norm_div(f("division") or existing.get("division", "")),
          "home": f("home"), "away": f("away"),
          "field": f("field"), "status": f("status") or "Scheduled",
+         "game_type": f("game_type") or existing.get("game_type") or "Regular Season",
          "umpire1": f("umpire1"), "umpire2": f("umpire2")}
     if not v["division"]:
         return v, "Please choose a division."
@@ -6769,6 +6796,8 @@ def _validated_game(form, existing=None):
         return v, "That place isn't on the Game Fields list. Please pick one from the list."
     if v["status"] not in SCHEDULE_STATUSES:
         return v, "Please choose Scheduled, Postponed or Cancelled."
+    if v["game_type"] not in GAME_TYPES:
+        return v, "Please choose Regular Season or Playoff."
     if v["umpire1"] and v["umpire1"].lower() == v["umpire2"].lower():
         return v, "Umpire 1 and Umpire 2 can't be the same person."
     approved = {u.lower() for u in umpire_options().get(v["division"], [])}
@@ -6800,7 +6829,8 @@ def _schedule_write(ws, cols, row, updates):
 
 _GAME_COLS = (("division", "division"), ("date", "date"), ("time", "time"),
               ("field", "field"), ("home", "home team"), ("away", "away team"),
-              ("status", "status"), ("umpire1", "umpire 1"), ("umpire2", "umpire 2"))
+              ("status", "status"), ("game_type", GAME_TYPE_COL),
+              ("umpire1", "umpire 1"), ("umpire2", "umpire 2"))
 
 
 def _same_game_value(key, old, new):
@@ -6827,6 +6857,7 @@ def update_schedule_game(row, expected, form, changed_by):
                    "time": g("time"), "field": g("field"),
                    "home": g("home team"), "away": g("away team"),
                    "status": g("status"),
+                   "game_type": g(GAME_TYPE_COL) or "Regular Season",
                    "umpire1": g("umpire 1"), "umpire2": g("umpire 2")}
         for k in ("date", "time", "home", "away"):
             if _clean(expected.get(k)) != now_has[k]:
@@ -6848,11 +6879,14 @@ def update_schedule_game(row, expected, form, changed_by):
             return True, "No changes — everything was already as you entered it."
         if any(c in updates for c in UMPIRE_COLS):
             cols = _ensure_umpire_columns(ws, hi, cols, rows)
+        if GAME_TYPE_COL in updates:
+            cols = _ensure_game_type_column(ws, hi, cols, rows)
         _schedule_write(ws, cols, row, updates)
         label = "%s vs %s" % (now_has["away"], now_has["home"])
         names = {"division": "Division", "date": "Date", "time": "Time",
                  "field": "Field", "home": "Home team", "away": "Visiting team",
-                 "status": "Status", "umpire1": "Umpire 1", "umpire2": "Umpire 2"}
+                 "status": "Status", "game_type": "Game Type",
+                 "umpire1": "Umpire 1", "umpire2": "Umpire 2"}
         for key, old, new in changes:
             _log_schedule_change(vals["division"], label + " (" + now_has["date"] + ")",
                                  names[key], old, new, changed_by)
@@ -6881,8 +6915,12 @@ def add_schedule_game(form, changed_by):
                            "Add some blank rows at the bottom of the tab, then try again.")
         wanted = {col: vals[key] for key, col in _GAME_COLS
                   if col not in UMPIRE_COLS or vals[key]}
+        if wanted.get(GAME_TYPE_COL) == "Regular Season":
+            del wanted[GAME_TYPE_COL]   # the default — leave the column untouched
         if any(c in wanted for c in UMPIRE_COLS):
             cols = _ensure_umpire_columns(ws, hi, cols, rows)
+        if GAME_TYPE_COL in wanted:
+            cols = _ensure_game_type_column(ws, hi, cols, rows)
         _schedule_write(ws, cols, spare, wanted)
         _log_schedule_change(vals["division"], "%s vs %s (%s)" % (
             vals["away"], vals["home"], vals["date"]), "Game added", "",
