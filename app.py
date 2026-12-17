@@ -685,6 +685,22 @@ def next_season_page():
                            section_eyebrow="Preview", nxt=nxt)
 
 
+@app.route("/league/next-season-schedule")
+def next_season_schedule_page():
+    """Preview of the NEXT season's game schedule, posted while the current
+    season is still being played. Sent back to the Schedule page when nothing
+    is posted."""
+    try:
+        nxt = sheets.next_season_schedule()
+    except Exception:
+        nxt = None
+    if not nxt:
+        return redirect("/league/schedules")
+    return render_template("pages/next-season-schedule.html",
+                           page_title="%s Schedule" % nxt["name"],
+                           section_eyebrow="Preview", nxt=nxt)
+
+
 @app.route("/league/past-seasons")
 def past_seasons():
     """Public archive of finished seasons. ?season=Fall%202026 picks one;
@@ -827,10 +843,17 @@ def league_section(section):
             nxt = sheets.next_season_rosters()
         except Exception:
             nxt = None
+    next_sched = None
+    if section == "schedules":
+        try:
+            next_sched = sheets.next_season_schedule()
+        except Exception:
+            next_sched = None
     return render_template(template,
                            page_title=title, section_eyebrow=eyebrow,
                            section=section, season=season, cards=cards,
-                           next_season_preview=nxt)
+                           next_season_preview=nxt,
+                           next_schedule_preview=next_sched)
 
 
 @app.route("/healthz")

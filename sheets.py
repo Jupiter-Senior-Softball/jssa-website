@@ -6345,6 +6345,65 @@ def next_season_rosters():
     return data
 
 
+# A preview of next season's SCHEDULE, same idea as next_season_rosters()
+# above: posted to its own control-sheet tab while the current season is
+# still being played. Delete the tab (or clear the rows) to take it down.
+NEXT_SEASON_SCHEDULE_TAB = "Draft 2027 Winter Schedule"
+_next_schedule_cache = {"data": None, "ts": 0.0}
+
+
+def next_season_schedule():
+    """{'name', 'games': [game,...]} (same game shape as league_season()'s
+    'schedule' entries) or None when no draft schedule is posted."""
+    now = time.time()
+    with _lock:
+        if now - _next_schedule_cache["ts"] < _NEXT_TTL:
+            return _next_schedule_cache["data"]
+    data = None
+    try:
+        if CONTROL_SHEET_ID and _SA_JSON:
+            sh = _control_sheet(readonly=True)
+            rows = sh.worksheet(NEXT_SEASON_SCHEDULE_TAB).get_all_values()
+            hi, cols = None, {}
+            for i, r in enumerate(rows):
+                low = [_clean(c).lower() for c in r]
+                if "home team" in low and "away team" in low:
+                    hi, cols = i, {n: ci for ci, n in enumerate(low) if n}
+                    break
+            games = []
+            if hi is not None:
+                for r in rows[hi + 1:]:
+                    g = _row_reader(cols)(r)
+                    home = g("home team")
+                    away = g("away team")
+                    if not (home or away):
+                        continue
+                    off = _game_called_off(g("status"))
+                    game_type = g(GAME_TYPE_COL) or "Regular Season"
+                    games.append({
+                        "division": _norm_div(g("division")),
+                        "date": g("date"), "dow": _weekday_prefix(g("date")),
+                        "time": g("time"), "field": g("field"),
+                        "home": home, "away": away,
+                        "score_home": "" if off else g("score home"),
+                        "score_away": "" if off else g("score away"),
+                        "status": g("status"), "called_off": off,
+                        "umpires": [u for u in (g("umpire 1"), g("umpire 2")) if u],
+                        "game_type": game_type,
+                        "is_playoff": game_type.strip().lower() == "playoff",
+                    })
+            if games:
+                games.sort(key=game_sort_key)
+                data = {"name": _setting("Next Season Name") or "Next Season",
+                        "games": games, "count": len(games)}
+    except Exception:
+        with _lock:
+            return _next_schedule_cache["data"]  # keep the last good copy on a hiccup
+    with _lock:
+        _next_schedule_cache["data"], _next_schedule_cache["ts"] = data, now
+    return data
+
+
 # ----------------------------------------------------------------------------
 # Schedule editor — change a game's date, time, field, or teams, or add a game
 # in a spare row. Open to any signed-in board member (no separate password).

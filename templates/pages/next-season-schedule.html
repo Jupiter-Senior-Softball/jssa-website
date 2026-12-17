@@ -1,0 +1,58 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}{{ section_eyebrow }}{% endblock %}
+{% block sub %}<p class="sub">A first look at the {{ nxt.name }} schedule. Dates, times and fields may still change before the season starts.</p>{% endblock %}
+{% block body %}
+<style>
+  .divwrap{margin:0 0 30px}
+  .divhead{display:inline-block;font-family:var(--display);font-weight:800;font-size:1.15rem;
+    letter-spacing:.04em;color:#fff;padding:8px 18px;border-radius:10px;margin-bottom:14px}
+  .divhead.RED{background:var(--red)} .divhead.BLUE{background:var(--blue)} .divhead.WHITE{background:var(--navy)}
+  .sch{display:flex;flex-direction:column;gap:12px;max-width:760px;margin:0 auto}
+  .gcard{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);
+    border-left:6px solid var(--line);padding:16px 18px;display:flex;align-items:center;
+    gap:16px;flex-wrap:wrap}
+  .gcard.RED{border-left-color:var(--red)} .gcard.BLUE{border-left-color:var(--blue)}
+  .gcard.WHITE{border-left-color:var(--navy)}
+  .gwhen{min-width:150px}
+  .gwhen .d{font-family:var(--display);font-weight:800;color:var(--navy);font-size:1.05rem}
+  .gwhen .t{color:var(--muted);font-size:.95rem}
+  .gmatch{flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px;color:var(--navy)}
+  .gteam{display:flex;align-items:center;gap:12px;font-size:1.2rem;font-weight:600}
+  .gteam.home{font-weight:800}
+  .gteam .tag{flex:0 0 auto;width:84px;text-align:center;font-family:var(--display);font-weight:800;
+    font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;padding:5px 0;border-radius:6px}
+  .gteam.visitor .tag{background:var(--navy);color:#fff}
+  .gteam.home .tag{background:#f5c518;color:var(--navy)}
+  .gteam .tn{flex:1}
+  .gright{text-align:right;min-width:110px}
+  .gplayoff{display:inline-block;font-family:var(--display);font-weight:800;font-size:.78rem;
+    letter-spacing:.05em;text-transform:uppercase;padding:5px 12px;border-radius:999px;
+    background:var(--red);color:#fff}
+  .gump{font-size:1.05rem;margin-top:8px;color:var(--navy)}
+  .gump b{font-family:var(--display)}
+  .previewnote{background:var(--blue-tint);border:2px solid var(--blue);border-radius:12px;
+    padding:14px 18px;margin:0 0 24px;font-size:1.1rem;color:var(--navy);font-weight:600;text-align:center}
+  @media(max-width:560px){.gright{text-align:left;width:100%}}
+</style>
+<p class="previewnote">📅 This is a preview of the <b>{{ nxt.name }}</b> schedule. The current season is still being played &mdash; see <a href="/league/schedules">current schedule</a>.</p>
+<div class="sch">
+  {% for g in nxt.games %}
+  <div class="gcard {{ g.division }}">
+    <div class="gwhen">
+      <div class="d">{% if g.dow %}<span style="display:block;color:var(--red)">{{ g.dow }}</span>{% endif %}{{ g.date }}</div>
+      <div class="t">{{ g.time }}{% if g.field %} · {{ g.field }}{% endif %}</div>
+    </div>
+    <div class="gmatch">
+      <div class="gteam visitor"><span class="tag">Visitor</span><span class="tn">{{ g.away }}</span></div>
+      <div class="gteam home"><span class="tag">Home</span><span class="tn">{{ g.home }}</span></div>
+      {% if g.umpires %}<div class="gump"><b>Umpires:</b> {{ g.umpires|join(' & ') }}</div>{% endif %}
+    </div>
+    <div class="gright">
+      {% if g.is_playoff %}<span class="gplayoff">&#127942; Playoff</span>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="/">← Back to Home</a>{% endblock %}
+{% block extra_btns %}<a class="btn" style="background:var(--blue);color:#fff" href="/league/schedules">Current Schedule →</a>{% endblock %}
