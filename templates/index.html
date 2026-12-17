@@ -472,6 +472,34 @@
 })();
 </script>
 
+<!-- ============ CHAMPIONS SCROLLING BANNER ============ -->
+<!-- Red marquee announcing this season's champions, right where the weather/
+     league announcement banner above sits. Safe to remove: delete this whole
+     {% if champ_season %} block and the <style> above it. -->
+{% if champ_season %}
+<style>
+  .champ-ticker{background:var(--red);overflow:hidden;position:relative}
+  .champ-ticker a{display:block;color:#fff;text-decoration:none}
+  .champ-ticker-track{display:flex;width:max-content;animation:champ-scroll 22s linear infinite;padding:13px 0}
+  .champ-ticker-item{font-family:var(--display);font-weight:800;font-size:1.15rem;
+    letter-spacing:.01em;white-space:nowrap;padding-right:70px}
+  .champ-ticker a:hover .champ-ticker-track,.champ-ticker a:focus-visible .champ-ticker-track{animation-play-state:paused}
+  @keyframes champ-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @media(prefers-reduced-motion:reduce){
+    .champ-ticker-track{animation:none}
+    .champ-ticker-item:last-child{display:none}
+  }
+</style>
+<div class="champ-ticker">
+  <a href="/champions" aria-label="Congratulations to our {{ champ_season }} Season Champions — see who won">
+    <div class="champ-ticker-track" aria-hidden="true">
+      <span class="champ-ticker-item">&#127942; Congratulations to our {{ champ_season }} Season Champions! See who won &rarr;</span>
+      <span class="champ-ticker-item">&#127942; Congratulations to our {{ champ_season }} Season Champions! See who won &rarr;</span>
+    </div>
+  </a>
+</div>
+{% endif %}
+
 <!-- ============ QUICK ACTIONS ============ -->
 <!-- Three big, obvious buttons for the most common visits. Easy to revert:
      delete this whole section (down to its closing </section>) to remove it. -->
@@ -499,18 +527,6 @@
       line-height:1;margin:0}
     .qb-stitch{flex:1 1 0;min-width:16px;max-width:150px;height:8px;
       background:radial-gradient(circle,var(--red) 3.5px,transparent 4px) 0 50%/16px 8px repeat-x}
-    /* Champions congratulations + next-season preview links, stacked below
-       the three cards. To remove either: delete its <div class="qb-champs">
-       block further down. */
-    .qb-champs{text-align:center;margin:0 0 26px}
-    .qb-champs-msg.qb-preview-link{color:#16233f;font-weight:600;font-size:clamp(.65rem,1.5vw,.85rem);text-transform:uppercase;letter-spacing:.02em;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;display:inline-block;padding:8px 4px}
-    .qb-champs-msg.qb-preview-link:hover,.qb-champs-msg.qb-preview-link:focus{color:#2b5bd0}
-    .qb-champs-msg{font-family:var(--display);font-weight:800;color:var(--navy);font-size:clamp(1.1rem,2.6vw,1.45rem);line-height:1.3}
-    .qb-champs-link{display:inline-block;margin-top:6px;font-family:var(--display);font-weight:700;font-size:1.1rem;
-      color:var(--red);text-decoration:underline;text-underline-offset:4px;padding:6px 10px;min-height:44px}
-    .qb-champs-link:hover{color:#b91e22}
-    .qb-note{text-align:center;color:#4a5670;font-size:.8rem;line-height:1.3;margin:9px 0 0}
-    .qb-note strong{color:var(--navy);font-weight:700}
     @media(max-width:760px){.qb-grid{grid-template-columns:1fr}}
 
     /* Season First Pitch countdown — one line below the cards. Safe to
@@ -548,11 +564,6 @@
         <span class="qb-go">See who's on each team →</span>
       </a>
     </div>
-    {% if champ_season %}
-    <div class="qb-champs" style="margin-top:16px">
-      <a class="qb-champs-msg qb-preview-link" href="/champions">&#127942; Congratulations to our {{ champ_season }} Season Champions! &rarr;</a>
-    </div>
-    {% endif %}
     {# HIDDEN for now (Dec 2026): the "Countdown to First Pitch / Play Ball!" line.
        To bring it back for the winter 2027 season, change the next line to
        {% if season_first_pitch %} . #}
