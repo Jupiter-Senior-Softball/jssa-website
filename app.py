@@ -1019,7 +1019,7 @@ def champion_seasons():
 
 @app.route("/champions")
 def champions_page():
-    return render_template("pages/champions.html", page_title="Season Champions",
+    return render_template("pages/champions.html", page_title="JSSA Champions",
                            seasons=champion_seasons())
 
 
