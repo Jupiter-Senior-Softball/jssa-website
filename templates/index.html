@@ -499,11 +499,11 @@
       line-height:1;margin:0}
     .qb-stitch{flex:1 1 0;min-width:16px;max-width:150px;height:8px;
       background:radial-gradient(circle,var(--red) 3.5px,transparent 4px) 0 50%/16px 8px repeat-x}
-    /* Champions congratulations, tucked under the season title. To remove it:
-       delete this CSS and the <div class="qb-champs"> block below the title. */
-    .qb-titlerow:has(+ .qb-champs){margin-bottom:12px}
+    /* Champions congratulations + next-season preview links, stacked below
+       the three cards. To remove either: delete its <div class="qb-champs">
+       block further down. */
     .qb-champs{text-align:center;margin:0 0 26px}
-    .qb-champs-msg.qb-preview-link{color:#16233f;font-weight:600;font-size:clamp(.95rem,2.3vw,1.3rem);text-transform:uppercase;letter-spacing:.02em;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;display:inline-block;padding:8px 4px}
+    .qb-champs-msg.qb-preview-link{color:#16233f;font-weight:600;font-size:clamp(.5rem,1.15vw,.65rem);text-transform:uppercase;letter-spacing:.02em;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;display:inline-block;padding:8px 4px}
     .qb-champs-msg.qb-preview-link:hover,.qb-champs-msg.qb-preview-link:focus{color:#2b5bd0}
     .qb-hl{color:#d8262b;font-weight:700}
     .qb-champs-msg{font-family:var(--display);font-weight:800;color:var(--navy);font-size:clamp(1.1rem,2.6vw,1.45rem);line-height:1.3}
@@ -532,11 +532,6 @@
        missing row leaves the homepage exactly as it is today. #}
     {% if season_mode == 'LEAGUE' %}
     <div class="qb-titlerow"><span class="qb-stitch" aria-hidden="true"></span><h2 class="qb-season">{{ season_name }}</h2><span class="qb-stitch" aria-hidden="true"></span></div>
-    {% if champ_season %}
-    <div class="qb-champs">
-      <a class="qb-champs-msg qb-preview-link" href="/champions">&#127942; Congratulations to our {{ champ_season }} Season Champions! &rarr;</a>
-    </div>
-    {% endif %}
     <div class="qb-grid">
       <a class="qb-btn" href="/league/schedules">
         <span class="qb-ic">📅</span>
@@ -554,8 +549,13 @@
         <span class="qb-go">See who's on each team →</span>
       </a>
     </div>
+    {% if champ_season %}
+    <div class="qb-champs" style="margin-top:16px">
+      <a class="qb-champs-msg qb-preview-link" href="/champions">&#127942; Congratulations to our {{ champ_season }} Season Champions! &rarr;</a>
+    </div>
+    {% endif %}
     {% if next_season %}
-    <div class="qb-champs" style="margin-top:26px">
+    <div class="qb-champs" style="margin-top:4px">
       <a class="qb-champs-msg qb-preview-link" href="/league/next-season">&#128203; Preview the <span class="qb-hl">{{ next_season.name }}</span> team rosters here &rarr;</a>
     </div>
     {% endif %}
