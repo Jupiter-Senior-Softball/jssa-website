@@ -472,34 +472,6 @@
 })();
 </script>
 
-<!-- ============ CHAMPIONS SCROLLING BANNER ============ -->
-<!-- Red marquee announcing this season's champions, right where the weather/
-     league announcement banner above sits. Safe to remove: delete this whole
-     "if champ_season" block below and the style tag above it. -->
-{% if champ_season %}
-<style>
-  .champ-ticker{background:#3c5a80;overflow:hidden;position:relative}
-  .champ-ticker a{display:block;color:#fff;text-decoration:none}
-  .champ-ticker-track{display:flex;width:max-content;animation:champ-scroll 22s linear infinite;padding:13px 0}
-  .champ-ticker-item{font-family:var(--display);font-weight:500;font-size:1.15rem;
-    letter-spacing:.01em;white-space:nowrap;padding-right:70px}
-  .champ-ticker a:hover .champ-ticker-track,.champ-ticker a:focus-visible .champ-ticker-track{animation-play-state:paused}
-  @keyframes champ-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-  @media(prefers-reduced-motion:reduce){
-    .champ-ticker-track{animation:none}
-    .champ-ticker-item:last-child{display:none}
-  }
-</style>
-<div class="champ-ticker">
-  <a href="/champions" aria-label="Congratulations to the {{ champ_season }} Season Champion teams — click here to see more">
-    <div class="champ-ticker-track" aria-hidden="true">
-      <span class="champ-ticker-item">&#127942; Congratulations to the {{ champ_season }} Season Champion teams! Click here to see more. &rarr;</span>
-      <span class="champ-ticker-item">&#127942; Congratulations to the {{ champ_season }} Season Champion teams! Click here to see more. &rarr;</span>
-    </div>
-  </a>
-</div>
-{% endif %}
-
 <!-- ============ QUICK ACTIONS ============ -->
 <!-- Three big, obvious buttons for the most common visits. Easy to revert:
      delete this whole section (down to its closing </section>) to remove it. -->
