@@ -298,12 +298,40 @@ def practice_lineup():
 def practice_score():
     import demo_data
     game = demo_data.practice_game()
+    cfg = demo_data.practice_score_cfg()
+    cfg["result_url"] = url_for("manager.practice_result_page", tok="TOKEN").replace("TOKEN", "")
     resp = _demo("manager/score.html", dict(
         page_title="Practice: Score the Game", ent={"team": demo_data.TEAM, "division": demo_data.DIV},
-        game=game, cfg=demo_data.practice_score_cfg(), sw_url=url_for("manager.score_sw"),
+        game=game, cfg=cfg, sw_url=url_for("manager.score_sw"),
         back_url=url_for("manager.practice_home"), practice=True))
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@bp.route("/practice/result/<tok>")
+def practice_result_page(tok):
+    """What the real Team Stats page would show for the practice game just scored,
+    next to four make-believe teams. Reads the score from the address; stores nothing."""
+    import demo_data
+    base = _demo_base().rsplit("/demo", 1)[0] + "/practice/result/" + tok
+    ctx = demo_data.practice_result_context(base, tok)
+    if ctx is None:
+        return redirect(url_for("manager.practice_score"))
+    ctx["res_player"] = (url_for("manager.practice_result_player", tok=tok, i=int(list(ctx["links"].values())[0]))
+                         if ctx["links"] else "")
+    ctx["res_team"] = url_for("manager.practice_result_page", tok=tok)
+    return _demo("manager/team_stats.html", ctx)
+
+
+@bp.route("/practice/result/<tok>/my-stats/<int:i>")
+def practice_result_player(tok, i):
+    import demo_data
+    ctx = demo_data.practice_player_context(tok, i)
+    if ctx is None:
+        return redirect(url_for("manager.practice_score"))
+    ctx["res_team"] = url_for("manager.practice_result_page", tok=tok)
+    ctx["res_player"] = url_for("manager.practice_result_player", tok=tok, i=i)
+    return _demo("player/stats.html", ctx)
 
 
 @bp.route("/guide")

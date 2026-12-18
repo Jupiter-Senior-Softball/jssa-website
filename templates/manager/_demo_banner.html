@@ -1,3 +1,20 @@
+{% if practice_result %}
+<div style="background:#fff3c4;border:3px solid #e0a800;border-radius:14px;padding:14px 18px;margin:0 0 18px;color:#16233f">
+  <strong style="font-size:1.15rem">🧪 PRACTICE RESULT &mdash; this is what your real page would show after the game you just scored.</strong>
+  {% if final_us is defined %}Final score: <strong>{{ final_us }}&ndash;{{ final_opp }}</strong>.{% endif %}
+  The numbers come from <em>your</em> practice game; the other four teams are made up. Nothing was saved.
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+    <a class="btn btn-ghost" style="min-height:48px" href="{{ res_team }}">📊 Team stats &amp; division</a>
+    {% if res_player %}<a class="btn btn-ghost" style="min-height:48px" href="{{ res_player }}">🧍 What a player sees</a>{% endif %}
+    <a class="btn btn-ghost" style="min-height:48px" href="{{ url_for('manager.practice_score') }}">← Back to the scorebook</a>
+    <a class="btn btn-ghost" style="min-height:48px" href="{{ url_for('manager.practice_home') }}">Practice area</a>
+  </div>
+</div>
+<script>
+document.addEventListener('submit',function(e){e.preventDefault();
+  alert('This is only practice, so nothing was saved or sent. On your real page, this button would do it for your own team.')},true);
+</script>
+{% else %}
 <div style="background:#fff3c4;border:3px solid #e0a800;border-radius:14px;padding:14px 18px;margin:0 0 18px;color:#16233f">
   <strong style="font-size:1.15rem">🧪 SAMPLE PAGE &mdash; made-up team and numbers.</strong>
   Nothing here is real, and nothing you tap is saved. It shows what a manager sees.
@@ -11,3 +28,4 @@
 document.addEventListener('submit',function(e){e.preventDefault();
   alert('This is only a sample, so nothing was saved or sent. On your real page, this button would do it for your own team.')},true);
 </script>
+{% endif %}

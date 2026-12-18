@@ -1323,12 +1323,16 @@ def _count_sent(res):
 def manager_link_message(entry):
     first = entry["manager"].split()[0] if entry["manager"] else "Coach"
     base = entry["url"].split("/manager/t/")[0]
-    subject = "Your JSSA team page is ready: try it before the season (%s)" % entry["team"]
+    subject = "Winter schedules and rosters are posted, plus your new manager page (%s)" % entry["team"]
     body = (
         "Hi %s,\n\n"
-        "Your team (%s) now has its own private page on the league website. It can do the "
-        "paperwork of running a team for you. Whether you use it, and how much of it, is "
-        "entirely up to you. None of it is required.\n\n"
+        "The winter schedules and rosters have been posted on the league website and are now "
+        "available for all managers and players to review:\n"
+        "  Rosters:   %s/league/rosters\n"
+        "  Schedules: %s/league/schedules\n\n"
+        "Along with that, we've added some tools to help managers run their teams. Your team (%s) "
+        "now has its own private manager page. It can do the paperwork of running a team for you. "
+        "Whether you use it, and how much of it, is entirely up to you. None of it is required.\n\n"
         "A NOTE ABOUT THE SYSTEM\n"
         "This is a very advanced system, created for our website by the AI assistants that help "
         "us run it. To be clear: league-wide reporting of individual player stats has not been "
@@ -1348,7 +1352,9 @@ def manager_link_message(entry):
         "  - Stats for your players (optional): each player can get a private page with only their "
         "own numbers.\n\n"
         "PRACTICE FIRST: before our season starts you can try everything with a pretend team. "
-        "Nothing you do there is saved or seen by anyone, so play around:\n"
+        "Nothing you do there is saved or seen by anyone, so play around. Score a pretend game on your phone, "
+        "then tap \"See what this game produced\" to see the team stats and player page your game "
+        "would create, next to four pretend teams in your division:\n"
         "%s/manager/practice\n\n"
         "HOW IT WORKS (the short version)\n"
         "  1. Open your link. Save the link as a bookmark.\n"
@@ -1376,7 +1382,7 @@ def manager_link_message(entry):
         "Questions or trouble? Just reply to this email.\n\n"
         "Thanks for managing this season!\n"
         "— Tom, Jupiter Senior Softball Association\n"
-    ) % (first, entry["team"], entry["url"], base, base)
+    ) % (first, base, base, entry["team"], entry["url"], base, base)
     return subject, body
 
 
