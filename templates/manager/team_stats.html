@@ -211,4 +211,4 @@
 })();
 </script>
 {% endblock %}
-{% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('manager.team_home') }}">← Back to my games</a>{% endblock %}
+{% block footer_btns %}{% if demo %}<a class="btn btn-navy" href="{{ url_for('manager.practice_home') }}">← Back to the Practice Area</a>{% else %}<a class="btn btn-navy" href="{{ url_for('manager.team_home') }}">← Back to my games</a>{% endif %}{% endblock %}

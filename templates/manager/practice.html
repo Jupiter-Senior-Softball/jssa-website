@@ -20,11 +20,11 @@
   <a class="btn btn-navy" href="{{ url_for('manager.practice_lineup') }}">Practice setting a lineup</a></div>
 
 <div class="card"><h2>2. Score a game on your phone</h2>
-  <p>The live scorebook. Tap a result for each batter (single, walk, strikeout&hellip;) and it counts the outs, moves the runners and adds up everyone's numbers. <strong>Try handing the phone to a teammate</strong> in the middle of a game, which is exactly how it works at the field. Made a mess? <strong>Start this game over</strong> is at the bottom.</p>
+  <p>The live scorebook. Tap a result for each batter (single, walk, strikeout&hellip;) and it counts the outs, moves the runners and adds up everyone's numbers. <strong>Try handing the phone to a teammate</strong> in the middle of a game, which is exactly how it works at the field. Made a mess? <strong>Start this game over</strong> is at the bottom. When you're done, tap <strong>See what this game produced</strong> to see the team stats and player page your game would create, next to four pretend teams in your division.</p>
   <a class="btn btn-navy" href="{{ url_for('manager.practice_score') }}">Practice scoring a game</a></div>
 
 <div class="card"><h2>3. See what you get afterwards</h2>
-  <p>Sample pages with pretend numbers, so you can see where the scoring ends up.</p>
+  <p>Sample pages with pretend numbers. (Score a game first and the <strong>See what this game produced</strong> button shows <em>your</em> numbers instead.)</p>
   <p style="display:flex;flex-wrap:wrap;gap:10px;margin:0">
     <a class="btn btn-ghost" href="{{ url_for('manager.demo_team') }}">📊 Team stats &amp; sharing</a>
     <a class="btn btn-ghost" href="{{ url_for('manager.demo_player') }}">🧍 What a player sees</a>
