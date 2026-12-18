@@ -564,10 +564,7 @@
         <span class="qb-go">See who's on each team →</span>
       </a>
     </div>
-    {# HIDDEN for now (Dec 2026): the "Countdown to First Pitch / Play Ball!" line.
-       To bring it back for the winter 2027 season, change the next line to
-       {% if season_first_pitch %} . #}
-    {% if false and season_first_pitch %}
+    {% if season_first_pitch %}
     <p class="qb-countdown" id="firstPitch" data-target="{{ season_first_pitch }}">
       ⚾ Countdown to First Pitch: <b class="fp-d">—</b> Days, <b class="fp-h">—</b> Hrs, <b class="fp-m">—</b> Min, <b class="fp-s">—</b> Sec
     </p>
