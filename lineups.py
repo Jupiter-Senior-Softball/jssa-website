@@ -1244,14 +1244,34 @@ def make_team_link(division, team):
     return tok
 
 
+def _append_rows(tab, headers, new_rows):
+    """Add rows to the end of `tab` in ONE write (creating the tab if needed)."""
+    import gspread
+    sh = sheets._control_sheet(readonly=False)
+    try:
+        ws = sh.worksheet(tab)
+    except gspread.WorksheetNotFound:
+        ws = sh.add_worksheet(title=tab, rows=1000, cols=len(headers))
+        ws.update([headers], "A1")
+    ws.append_rows(new_rows, value_input_option="RAW")
+
+
 def ensure_team_links():
-    """Give every team with a manager a link if it has none. Returns how many were made."""
-    made = 0
+    """Give every team a link if it has none, all in one go (one read and one
+    write, so Google's per-minute limit is never hit). Returns how many were made."""
+    _mgrlink_changed()                       # look at the sheet as it is right now
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    new, seen = [], set()
     for t in all_teams():
-        if not team_link_token(t["team"]):
-            make_team_link(t["division"], t["team"])
-            made += 1
-    return made
+        key = _mgrlink_key(t["team"])
+        if key in seen or team_link_token(t["team"]):
+            continue
+        seen.add(key)
+        new.append([key, t["division"], t["team"], secrets.token_urlsafe(16), stamp])
+    if new:
+        _append_rows(MGRLINK_TAB, MGRLINK_HEADERS, new)
+        _mgrlink_changed()
+    return len(new)
 
 
 def open_signin_on():

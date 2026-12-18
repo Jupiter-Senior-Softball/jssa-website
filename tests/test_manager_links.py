@@ -32,6 +32,8 @@ def rs(tab, headers, key, team, new):
     assert tab == lineups.MGRLINK_TAB
     rows[:] = [r for r in rows if not (r[0] == key and lineups._same_team(r[2], team))] + [[str(c) for c in r] for r in new]
 lineups._replace_rows = rs
+lineups._append_rows = lambda tab, h, new: (rows.extend([[str(c) for c in r] for r in new]), appends.append(len(new)))
+appends = []
 _orig = sheets._control_tab_rows
 sheets._control_tab_rows = lambda tab, h, dflt: ([lineups.MGRLINK_HEADERS] + rows) if tab == lineups.MGRLINK_TAB else _orig(tab, h, dflt)
 def fresh(): lineups._mgrlink_cache["ts"] = 0.0
@@ -45,6 +47,7 @@ check("no links yet", lineups.team_link_token("Aces") == "")
 n = lineups.ensure_team_links(); fresh()
 toks = {r[2]: r[3] for r in rows}
 check("one long random link per team with a manager", n == 3 and len(set(toks.values())) == 3 and all(len(t) >= 20 for t in toks.values()))
+check("all the links were saved in a single write", appends == [3])
 check("running it again changes nothing", lineups.ensure_team_links() == 0 and {r[2]: r[3] for r in rows} == toks)
 
 # --- Signing in through a link --------------------------------------------------
