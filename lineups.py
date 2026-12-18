@@ -1389,6 +1389,9 @@ def send_manager_links(base_url):
                 out["sent"] += n
             else:
                 out["failed"].append(e["team"])
+                if not out.get("error"):
+                    # Say WHY (e.g. "daily email limit too low") so it can be fixed.
+                    out["error"] = str(res.get("error") or "the email sender gave no reason")[:300]
     if test_to:
         out["note"] = "Test mode is on, so everything went to %s instead of the managers." % test_to
     return out

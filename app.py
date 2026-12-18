@@ -1561,6 +1561,7 @@ def admin_manager_links_send():
         if r["note"]: bits.append(r["note"])
         if r["no_email"]: bits.append("No email on file for: %s." % ", ".join(r["no_email"]))
         if r["failed"]: bits.append("Couldn't send to: %s." % ", ".join(r["failed"]))
+        if r.get("error"): bits.append("The email sender said: %s" % r["error"])
         session["links_result"] = {"msg": " ".join(bits), "bad": bool(r["no_email"] or r["failed"] or not r["sent"])}
     except Exception as e:
         session["links_result"] = {"msg": "Something went wrong: %s" % e, "bad": True}
