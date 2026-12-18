@@ -98,6 +98,17 @@ by = {x[0][0]: x for x in sent}
 check("two managers emailed, the one with no address is reported", res["sent"] == 2 and res["no_email"] == ["Cubs"] and not res["failed"])
 check("each email has ONLY that team's link", "/manager/t/" + toks["Aces"] in by["al@example.com"][3] and toks["Bolts"] not in by["al@example.com"][3]
       and "/manager/t/" + toks["Bolts"] in by["ed@example.com"][3] and toks["Cubs"] not in by["ed@example.com"][3] + by["al@example.com"][3])
+# Test mode: the sender really sends the practice email but answers "sent: 0, test: true".
+# That is a success, not a failure. A real failure (error) still counts as one.
+sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": True, "test_mode": True, "test_address": "me@example.com"}
+sheets._post_to_sender = lambda url, subject, body, rec, test_to="", **k: {"ok": True, "sent": 0, "test": True, "would_send": len(rec)}
+rt = lineups.send_manager_links("https://example.org/")
+check("test mode: practice emails count as sent, not as failures", rt["sent"] == 2 and not rt["failed"] and rt["no_email"] == ["Cubs"])
+sheets._post_to_sender = lambda url, subject, body, rec, test_to="", **k: {"ok": False, "sent": 0, "error": "unauthorized"}
+rf = lineups.send_manager_links("https://example.org/")
+check("a real sender error is still reported as a failure", rf["sent"] == 0 and sorted(rf["failed"]) == ["Aces", "Bolts"])
+sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": True, "test_mode": False, "test_address": ""}
+sheets._post_to_sender = lambda url, subject, body, rec, test_to="", **k: (sent.append((rec, test_to, subject, body)) or {"ok": True, "sent": len(rec)})
 check("email has the short steps and the guide link", "HOW IT WORKS" in by["al@example.com"][3] and "Set lineup" in by["al@example.com"][3] and "https://example.org/manager/guide" in by["al@example.com"][3])
 check("the guide opens without signing in and covers each step", all(x in appmod.app.test_client().get("/manager/guide").get_data(as_text=True) for x in ("Getting in", "Lineups and printed score sheets", "Score the game on your phone", "Typing in the numbers", "scorekeeper link", "Hand it off", "Practice Area")))
 check("the guide shows no menu or board link", all(x not in appmod.app.test_client().get("/manager/guide").get_data(as_text=True) for x in ("Board Portal", 'class="menubar"')))
