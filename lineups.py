@@ -1064,8 +1064,9 @@ def send_reminders(base_url):
             continue
         subject, body = reminder_message(t, base_url)
         res = sheets._post_to_sender(st["sender_url"], subject, body, [t["email"]], test_to)
-        if res.get("sent"):
-            out["sent"] += int(res["sent"])
+        n = _count_sent(res)
+        if n:
+            out["sent"] += n
         else:
             out["failed"].append(t["team"])
     if test_to:
@@ -1307,6 +1308,18 @@ def manager_link_status(base_url):
     return out
 
 
+def _count_sent(res):
+    """How many emails the sender script says it delivered. In TEST MODE the
+    script really does send the practice email to the test address, but reports
+    'sent: 0, test: true' - that is a success, not a failure."""
+    n = int(res.get("sent") or 0)
+    if n:
+        return n
+    if res.get("test") and res.get("ok", True) and not res.get("error"):
+        return 1
+    return 0
+
+
 def manager_link_message(entry):
     first = entry["manager"].split()[0] if entry["manager"] else "Coach"
     base = entry["url"].split("/manager/t/")[0]
@@ -1371,8 +1384,9 @@ def send_manager_links(base_url):
         else:
             subject, body = manager_link_message(e)
             res = sheets._post_to_sender(st["sender_url"], subject, body, [e["email"]], test_to)
-            if res.get("sent"):
-                out["sent"] += int(res["sent"])
+            n = _count_sent(res)
+            if n:
+                out["sent"] += n
             else:
                 out["failed"].append(e["team"])
     if test_to:
@@ -1582,8 +1596,9 @@ def send_player_links(division, team, roster_names, base_url, manager):
             continue
         subject, body = player_link_message(e["name"], team, manager, e["url"])
         res = sheets._post_to_sender(st["sender_url"], subject, body, [addr], test_to)
-        if res.get("sent"):
-            out["sent"] += int(res["sent"])
+        n = _count_sent(res)
+        if n:
+            out["sent"] += n
         else:
             out["failed"].append(e["name"])
     if test_to:
