@@ -1289,26 +1289,43 @@ def manager_link_status(base_url):
 
 def manager_link_message(entry):
     first = entry["manager"].split()[0] if entry["manager"] else "Coach"
-    subject = "Your private JSSA manager link (%s)" % entry["team"]
+    base = entry["url"].split("/manager/t/")[0]
+    subject = "Your JSSA team page is ready: try it before the season (%s)" % entry["team"]
     body = (
         "Hi %s,\n\n"
-        "Here is your own private link for the JSSA manager page. It opens the sign-in "
-        "for %s only (just open it, there is no sign-in):\n\n"
-        "%s\n\n"
+        "Your team (%s) now has its own private page on the league website. It can do the "
+        "paperwork of running a team for you. Use as much or as little of it as you like. "
+        "None of it is required.\n\n"
+        "YOUR PRIVATE LINK (just open it, no sign-in or password):\n"
+        "%s\n"
+        "Please save it as a bookmark on your phone, and keep it to yourself: anyone who has it can "
+        "open your team's page. If it ever gets out, tell Tom and he'll make you a new one.\n\n"
+        "WHAT IT CAN DO FOR YOU\n"
+        "  - Lineups: choose who's playing, positions and batting order. Add a sub from another team if you're short.\n"
+        "  - Score sheets: print a ready-made score sheet with your lineup already filled in.\n"
+        "  - Score on your phone: tap each result (single, walk, strikeout...) and it counts the outs, "
+        "moves the runners and adds up everyone's numbers. It works with no signal at the field, "
+        "and any player can take the phone for a few innings.\n"
+        "  - Team and player stats: batting averages and season totals, worked out for you.\n"
+        "  - Stats for your players: each player can get a private page with only their own numbers. "
+        "You decide who is shown on the public League Leaders page.\n\n"
+        "PRACTICE FIRST: before our season starts you can try everything with a pretend team. "
+        "Nothing you do there is saved or seen by anyone, so play around:\n"
+        "%s/manager/practice\n\n"
         "HOW IT WORKS (the short version)\n"
         "  1. Open your link. Save the link as a bookmark.\n"
         "  2. Before a game: tap \"Set lineup\", choose who's playing, positions and batting order, and Save.\n"
-        "  3. Tap \"Print score sheet\" to print the lineup and keep score on it.\n"
-        "  4. After the game: tap \"Enter game stats\" and type in the numbers from the sheet. "
-        "(Short on time? Just fill in AB and H.) A spouse or player can do this for you with a "
-        "scorekeeper link, which you make on your \"Team Stats\" page.\n\n"
+        "  3. At the game: tap \"Score live\" on your phone, or \"Print score sheet\" to keep score on paper.\n"
+        "  4. After the game: if you kept score on paper, tap \"Enter game stats\" and type in the numbers. "
+        "(Short on time? Just fill in AB and H.)\n\n"
+        "NOT YOUR THING? No problem. Hand it to a teammate who'd enjoy it. They can score from a phone, "
+        "or you can make them a \"scorekeeper link\" on your Team Stats page, which lets them enter "
+        "scores and nothing else. Share the job with one or two players and nobody gets stuck with all of it.\n\n"
         "Step-by-step instructions with all the details: %s/manager/guide\n\n"
-        "This link replaces the general manager link from the first email. Please keep it to "
-        "yourself: anyone who has it can open your team's lineups and "
-        "stats. If it ever gets out, tell Tom and he'll make you a new one.\n\n"
-        "Thanks for helping with the test!\n"
+        "Questions or trouble? Just reply to this email.\n\n"
+        "Thanks for managing this season!\n"
         "— Jupiter Senior Softball Association\n"
-    ) % (first, entry["team"], entry["url"], entry["url"].split("/manager/t/")[0])
+    ) % (first, entry["team"], entry["url"], base, base)
     return subject, body
 
 

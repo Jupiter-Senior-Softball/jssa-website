@@ -258,6 +258,54 @@ def demo_shared(token=""):
     return _demo("player/team.html", demo_data.shared_team_context())
 
 
+# --- Practice mode: a pretend game managers can play with. Public, noindex,
+# --- nothing is read from or saved to the sheets.
+@bp.route("/practice")
+def practice_home():
+    return _demo("manager/practice.html", {"page_title": "Practice Area"})
+
+
+@bp.route("/practice/lineup", methods=["GET", "POST"])
+def practice_lineup():
+    import demo_data
+    game = demo_data.practice_game()
+    ent = {"team": demo_data.TEAM, "division": demo_data.DIV, "name": "Practice"}
+    if request.method == "POST":
+        # Build the printable sheet from what was typed in. Nothing is stored.
+        names = request.form.getlist("name")
+        poss = request.form.getlist("pos")
+        stats = request.form.getlist("status")
+        rows = [{"name": n, "pos": (poss[i] if i < len(poss) else ""),
+                 "status": (stats[i] if i < len(stats) else "IN"),
+                 "sub": n in {x for t in demo_data.practice_pool() for x in t["players"]}}
+                for i, n in enumerate(names)]
+        batters = [r for r in rows if r["status"] == "IN"]
+        outs = [r for r in rows if r["status"] != "IN"]
+        blanks = max(0, 12 - len(batters))
+        row_h = max(0.30, min(0.44, 5.0 / max(len(batters) + blanks, 1)))
+        return _demo("manager/print.html", dict(
+            ent=ent, game=game, batters=batters, outs=outs, blanks=blanks, row_h=round(row_h, 3),
+            innings=7, pos_label=dict(lineups.POSITIONS), practice=True,
+            back_url=url_for("manager.practice_lineup")))
+    return _demo("manager/lineup.html", dict(
+        page_title="Practice: Set Lineup", ent=ent, game=game, rows=demo_data.practice_rows(),
+        positions=lineups.POSITIONS, pool=demo_data.practice_pool(), problems=[], warnings=[],
+        has_saved=True, practice=True, back_url=url_for("manager.practice_home"),
+        form_action=url_for("manager.practice_lineup")))
+
+
+@bp.route("/practice/score")
+def practice_score():
+    import demo_data
+    game = demo_data.practice_game()
+    resp = _demo("manager/score.html", dict(
+        page_title="Practice: Score the Game", ent={"team": demo_data.TEAM, "division": demo_data.DIV},
+        game=game, cfg=demo_data.practice_score_cfg(), sw_url=url_for("manager.score_sw"),
+        back_url=url_for("manager.practice_home"), practice=True))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @bp.route("/guide")
 def guide():
     """The how-to for managers. Open to anyone with the address (it shows no

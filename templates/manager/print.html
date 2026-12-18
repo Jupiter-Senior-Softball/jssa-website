@@ -45,8 +45,9 @@
 <body>
 <div class="bar">
   <button type="button" onclick="window.print()">🖨 Print this score sheet</button>
-  <a href="{{ url_for('manager.team_home') }}">← Back</a>
+  <a href="{{ back_url|default(url_for('manager.team_home')) }}">← Back</a>
 </div>
+{% if practice %}<div style="max-width:8in;margin:0 auto">{% include "manager/_practice_banner.html" %}</div>{% endif %}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="dia" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">

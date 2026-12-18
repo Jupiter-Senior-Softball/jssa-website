@@ -1,6 +1,6 @@
 {% extends "page_base.html" %}
 {% block eyebrow %}Team Managers{% endblock %}
-{% block sub %}<p class="sub">How the manager page works &mdash; start to finish, in plain steps.</p>{% endblock %}
+{% block sub %}<p class="sub">What your manager page can do for you &mdash; use as much or as little as you like.</p>{% endblock %}
 {% block body %}
 <style>
   html{font-size:112.5%}
@@ -8,43 +8,78 @@
   .step{border:1px solid var(--line);border-left:10px solid var(--blue);border-radius:14px;background:#fff;padding:18px 22px;margin-bottom:16px}
   .step h2{margin:0 0 8px;padding:0;border:none;font-size:1.35rem}
   .step h2 span{display:inline-flex;align-items:center;justify-content:center;width:2.2rem;height:2.2rem;border-radius:50%;background:var(--navy);color:#fff;margin-right:10px;font-size:1.1rem}
-  .step ul{margin:8px 0 0 1.2em;padding:0}.step li{margin-bottom:6px}
+  .step ul,.step ol{margin:8px 0 0 1.2em;padding:0}.step li{margin-bottom:6px}
+  .step .why{margin:0 0 6px;font-weight:600;color:var(--navy)}
   .tip{background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:12px;padding:14px 18px;margin:18px 0}
-  .quick{background:var(--blue-tint);border-radius:14px;padding:16px 20px;margin-bottom:20px;font-weight:600}
+  .quick{background:var(--blue-tint);border-radius:14px;padding:16px 20px;margin-bottom:20px}
+  .quick ul{margin:8px 0 0 1.2em;padding:0}
+  .go{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 22px}.go .btn{min-height:56px;font-size:1.1rem}
 </style>
-<div class="quick">The short version: <strong>open your private link &rarr; set your lineup before the game &rarr; print the score sheet &rarr; after the game, type in the numbers.</strong> Everything below explains each step.</div>
 
-<div class="step"><h2><span>1</span>Sign in</h2>
-  <ul><li>Open the <strong>private link</strong> the league emailed you (subject: &ldquo;Your private JSSA manager link&rdquo;). <strong>Save it as a bookmark</strong> on your phone or computer so you can find it again.</li>
-  <li>Just open it &mdash; you're signed in. No name and no password.</li>
-  <li>You stay signed in on your phone. You only ever see <em>your own team</em>.</li></ul></div>
+<div class="quick"><strong>Your private link opens your team's page &mdash; no name, no password.</strong> Nothing here is required. Pick whichever of these helps you:
+  <ul>
+    <li><strong>Lineups &amp; score sheets</strong> &mdash; set the batting order and positions, print a ready-made score sheet.</li>
+    <li><strong>Scoring on your phone</strong> &mdash; tap each result and it does the counting for you. Works with no signal.</li>
+    <li><strong>Team &amp; player stats</strong> &mdash; batting averages and season totals, kept for you automatically.</li>
+    <li><strong>Stats for your players</strong> &mdash; each player gets a private page with only their own numbers.</li>
+    <li><strong>Hand the job to a teammate</strong> &mdash; you don't have to do any of it yourself.</li>
+  </ul></div>
+<div class="go">
+  <a class="btn btn-navy" href="{{ url_for('manager.practice_home') }}">🧪 Try it in the Practice Area first</a>
+</div>
 
-<div class="step"><h2><span>2</span>Set your lineup (before the game)</h2>
-  <ul><li>On your games list, tap <strong>Set lineup</strong> under the game.</li>
-  <li>For each player choose <strong>IN</strong> (playing) or <strong>OUT</strong>, then pick a <strong>position</strong>. Two players may share a position.</li>
-  <li>Use the <strong>▲ ▼</strong> buttons to put the batting order in order, top to bottom.</li>
-  <li>Need a sub? Use <strong>Need a sub?</strong> near the bottom &mdash; the list is the other teams' players in your division. Tap <strong>+ Add sub</strong>.</li>
-  <li>Tap <strong>Save lineup</strong>. You can come back and change it any time before the game.</li></ul></div>
+<div class="step"><h2><span>1</span>Getting in</h2>
+  <ul><li>Open the <strong>private link</strong> the league emailed you (subject: &ldquo;Your private JSSA manager link&rdquo;). That's it &mdash; you're in, and you only ever see <em>your own team</em>.</li>
+  <li><strong>Bookmark it</strong> on your phone (or add it to your Home Screen) so you can always find it.</li>
+  <li>Anyone who has the link can use it, so send it only to people you trust. If it spreads further than you'd like, tap <strong>Make a new link</strong> or ask Tom for a fresh one.</li></ul></div>
 
-<div class="step"><h2><span>3</span>Print the score sheet</h2>
-  <ul><li>After saving, tap <strong>🖨 Print score sheet</strong>. It's a landscape page with your batting order and positions filled in, and room to keep score by hand.</li>
-  <li>On a phone, use your browser's Share or Print option and choose a printer.</li></ul></div>
+<div class="step"><h2><span>2</span>Lineups and printed score sheets</h2>
+  <p class="why">Benefit: no more writing out the batting order by hand.</p>
+  <ol><li>On your games list, tap <strong>Set lineup</strong> under the game.</li>
+  <li>For each player choose <strong>Playing</strong> or <strong>Out</strong> and pick a <strong>position</strong>.</li>
+  <li>Use the <strong>▲ ▼</strong> buttons to set the batting order.</li>
+  <li>Short a player? <strong>Need a sub?</strong> lists the other teams' players in your division. Tap <strong>+ Add sub</strong>.</li>
+  <li>Tap <strong>Save lineup</strong>. You can change it any time before the game.</li>
+  <li>Want paper? Tap <strong>🖨 Print score sheet</strong>. It has your batting order and positions filled in, with room to keep score by hand.</li></ol></div>
 
-<div class="step"><h2><span>4</span>After the game: enter the numbers</h2>
-  <ul><li>Tap <strong>Enter game stats</strong> on that game (it's under <em>Earlier games</em> once the day has passed).</li>
-  <li>Copy each player's totals from the score sheet. <strong>Short on time? Just fill in AB and H</strong> (at-bats and hits) &mdash; that's all the batting averages need. Blank boxes count as 0.</li>
-  <li>Tap <strong>Save game stats</strong>. You can re-open it later to fix a number.</li>
-  <li><strong>Want help?</strong> Hand this job to a spouse or a player &mdash; see step 6.</li></ul></div>
+<div class="step"><h2><span>3</span>Score the game on your phone</h2>
+  <p class="why">Benefit: the quickest way to get stats &mdash; no paper, no typing afterwards.</p>
+  <ol><li>Once your lineup is saved, tap <strong>📱 Score live</strong> on that game.</li>
+  <li>The batter whose square is lit yellow is up. Tap the result: single, double, walk, strikeout, and so on.</li>
+  <li>It counts the outs, moves the runners and adds up runs and RBIs. If runners are on, it shows where it thinks everyone ended up &mdash; fix anything, then tap <strong>Looks right</strong>.</li>
+  <li>Enter the other team's runs with the <strong>− / +</strong> buttons. The 5-run limit and 3 outs are built in.</li>
+  <li>Made a mistake? <strong>Undo last</strong> steps back one play.</li></ol>
+  <ul><li><strong>Pass the phone around.</strong> Any player can take a turn scoring, even in the middle of the game. Just hand it over.</li>
+  <li><strong>No signal at the field?</strong> No problem. Open the page once on Wi-Fi beforehand; it keeps working offline and sends the numbers when you're back online.</li>
+  <li>Score a game on <strong>one phone at a time</strong>, so two devices don't overwrite each other.</li></ul></div>
 
-<div class="step"><h2><span>5</span>See your team's stats &mdash; and choose who is shown</h2>
-  <ul><li>Tap <strong>📊 See my team's stats</strong> for your team's season totals.</li>
-  <li><strong>You're in control.</strong> You decide whether your players appear on the public League Leaders page. Untick anyone you don't want shown, or leave your whole team off. Hiding someone never removes their numbers from <em>your</em> page.</li></ul></div>
+<div class="step"><h2><span>4</span>Typing in the numbers instead</h2>
+  <p class="why">Benefit: still the easy way if you keep score on paper.</p>
+  <ul><li>Tap <strong>Enter game stats</strong> on the game (under <em>Earlier games</em> once the day has passed).</li>
+  <li><strong>Short on time? Just fill in AB and H</strong> (at-bats and hits) &mdash; that's all batting averages need. Blank boxes count as 0.</li>
+  <li>Tap <strong>Save game stats</strong>. You can re-open it later to fix a number.</li></ul></div>
 
-<div class="step"><h2><span>6</span>Share with players, or hand off the typing</h2>
-  <ul><li><strong>Private link for each player:</strong> on the stats page, tap <strong>Create private links</strong>, then <strong>Copy link</strong> and text or email each player <em>only their own</em> link. They see just their own numbers.</li>
-  <li><strong>Scorekeeper link:</strong> tap <strong>Make a scorekeeper link</strong> and send it to your helper. It lets them type in game stats and nothing else &mdash; they can't change your lineup or see anything private.</li>
+<div class="step"><h2><span>5</span>Your team's stats</h2>
+  <p class="why">Benefit: season totals and batting averages, worked out for you.</p>
+  <ul><li>Tap <strong>📊 See my team's stats</strong> for the season so far: each player's line and the team's record, average, home runs and runs.</li>
+  <li>You also see <strong>how your team compares</strong> with the others in your division (team numbers only &mdash; never other teams' individual players).</li>
+  <li>These numbers are only as complete as the games that get entered, so they're marked &ldquo;unofficial.&rdquo;</li></ul></div>
+
+<div class="step"><h2><span>6</span>Share stats with your players</h2>
+  <p class="why">Benefit: players love seeing their own numbers &mdash; and you don't have to publish anything.</p>
+  <ul><li><strong>A private page for each player:</strong> on the stats page tap <strong>Create private links</strong>. Then either tap <strong>✉️ Email everyone their own link</strong>, or use <strong>Copy</strong> / <strong>Share…</strong> next to a name to text it. Each player sees <em>only their own</em> numbers and game-by-game log.</li>
+  <li><strong>One team page for everyone:</strong> make a team link showing the team average and record, and (if you like) the division comparison. It never shows individual players.</li>
+  <li><strong>League Leaders:</strong> you decide whether your players appear on the public League Leaders page. Untick anyone you'd rather not show, or leave the whole team off. Hiding someone never removes their numbers from <em>your</em> page.</li>
   <li>If a link gets passed around, tap <strong>Make a new link</strong> and the old one stops working immediately.</li></ul></div>
 
-<div class="tip"><strong>Stuck or lost your link?</strong> Reply to the email or ask Tom &mdash; he can send a fresh one in a minute.</div>
+<div class="step"><h2><span>7</span>Don't want the job? Hand it off.</h2>
+  <p class="why">Benefit: being manager doesn't mean being the scorekeeper.</p>
+  <ul><li><strong>Share the load informally.</strong> Any teammate who'd like to help can score on a phone. You can hand them yours, or send them a link.</li>
+  <li><strong>Scorekeeper link:</strong> tap <strong>Make a scorekeeper link</strong> and send it to a helper (or two). It lets them score games and enter stats &mdash; and nothing else. They can't change your lineup or see anything private.</li>
+  <li>Want someone to run the whole thing? Forward them your private team link. Whoever has it can do everything you can, so send it only to someone you trust.</li>
+  <li>Changed your mind? <strong>Make a new link</strong> (or <strong>Turn it off</strong> for the scorekeeper link) and the old one stops working at once.</li></ul></div>
+
+<div class="tip"><strong>Stuck or lost your link?</strong> Reply to the email or ask Tom &mdash; he can send a fresh one in a minute.<br>
+<a href="{{ url_for('manager.practice_home') }}" style="font-weight:700">🧪 Practice with a pretend team any time →</a></div>
 {% endblock %}
 {% block footer_btns %}{% endblock %}
