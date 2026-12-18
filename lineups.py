@@ -1291,8 +1291,35 @@ def set_open_signin(on):
     _mgrlink_changed()
 
 
-def manager_link_status(base_url):
-    """For the board page: [{division, team, manager, email, url}]."""
+EMAILLOG_TAB = "Manager Email Log"
+EMAILLOG_HEADERS = ["Key", "Division", "Team", "Link Code", "Sent At"]
+
+
+def _read_email_log():
+    """{team key: {code, at}} for every link email already sent (newest row wins).
+    Raises if the sheet can't be read, so a send never guesses."""
+    rows = sheets._control_tab_rows(EMAILLOG_TAB, EMAILLOG_HEADERS, [])
+    out = {}
+    if rows:
+        cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
+        read = sheets._row_reader(cols)
+        for r in rows[1:]:
+            g = read(r)
+            if g("key"):
+                out[g("key")] = {"code": g("link code"), "at": g("sent at")}
+    return out
+
+
+def _was_emailed(log, team, token):
+    """True if THIS team's CURRENT link was already emailed. A replaced link has a
+    new code, so the manager counts as not yet emailed again."""
+    row = (log or {}).get(_mgrlink_key(team))
+    return bool(row and token and row["code"] == token[:8])
+
+
+def manager_link_status(base_url, log=None):
+    """For the board page: [{division, team, manager, email, url, token, emailed, emailed_at}].
+    `log` is the email log (see _read_email_log); None = don't know (page only)."""
     try:
         exact, loose = sheets._email_lookup()
     except Exception:
@@ -1302,10 +1329,22 @@ def manager_link_status(base_url):
     for t in all_teams():
         tok = team_link_token(t["team"])
         mgr = mgrs.get((t["division"], t["team"]), "")
+        sent = _was_emailed(log, t["team"], tok)
         out.append({"division": t["division"], "team": t["team"], "manager": mgr,
-                    "email": sheets._find_email(mgr, exact, loose),
-                    "url": ("%s/manager/t/%s" % (base_url.rstrip("/"), tok)) if tok else ""})
+                    "email": sheets._find_email(mgr, exact, loose), "token": tok,
+                    "url": ("%s/manager/t/%s" % (base_url.rstrip("/"), tok)) if tok else "",
+                    "emailed": sent, "emailed_at": (log or {}).get(_mgrlink_key(t["team"]), {}).get("at", "") if sent else ""})
     return out
+
+
+def mark_emailed(division, team):
+    """Record that this team's current link has already been emailed (e.g. sent
+    before this record existed). Writes one row."""
+    tok = team_link_token(team)
+    if not tok:
+        raise ValueError("this team has no link yet")
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    _append_rows(EMAILLOG_TAB, EMAILLOG_HEADERS, [[_mgrlink_key(team), division, team, tok[:8], stamp]])
 
 
 def _count_sent(res):
@@ -1386,11 +1425,14 @@ def manager_link_message(entry):
     return subject, body
 
 
-def send_manager_links(base_url):
+def send_manager_links(base_url, resend=False):
     """Make any missing links, then email each manager ONLY their own team's link.
+    Managers whose current link was already emailed are skipped (unless `resend`),
+    so the button can be pressed again after a partial send without duplicates.
     Same sender, off-switch and test mode as the other league emails.
-    Returns {'sent', 'no_email': [teams], 'failed': [teams], 'note'}."""
-    out = {"sent": 0, "no_email": [], "failed": [], "note": ""}
+    If Gmail's daily limit is reached it stops cleanly; the rest stay 'waiting'.
+    Returns {'sent', 'no_email', 'failed', 'skipped', 'waiting': [teams], 'note', 'error'}."""
+    out = {"sent": 0, "no_email": [], "failed": [], "skipped": [], "waiting": [], "note": "", "error": ""}
     st = sheets.cancellation_settings()
     if not st.get("emails_enabled"):
         out["note"] = 'Emails are switched off in the "Cancellation Settings" tab.'
@@ -1398,26 +1440,47 @@ def send_manager_links(base_url):
     if not st.get("sender_url"):
         out["note"] = 'No sender address is set up yet in the "Cancellation Settings" tab.'
         return out
+    log = {} if resend else _read_email_log()      # raises if unreadable: never guess and risk duplicates
     ensure_team_links()
     test_to = st.get("test_address", "") if st.get("test_mode") else ""
-    for e in manager_link_status(base_url):
-        if not e["url"]:
-            out["failed"].append(e["team"])
-        elif not e["email"]:
-            out["no_email"].append(e["team"])
-        else:
-            subject, body = manager_link_message(e)
-            res = sheets._post_to_sender(st["sender_url"], subject, body, [e["email"]], test_to)
-            n = _count_sent(res)
-            if n:
-                out["sent"] += n
-            else:
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    logged, stopped = [], False
+    try:
+        for e in manager_link_status(base_url, log):
+            if not e["url"]:
                 out["failed"].append(e["team"])
-                if not out.get("error"):
-                    # Say WHY (e.g. "daily email limit too low") so it can be fixed.
-                    out["error"] = str(res.get("error") or "the email sender gave no reason")[:300]
+            elif not e["email"]:
+                out["no_email"].append(e["team"])
+            elif e["emailed"]:
+                out["skipped"].append(e["team"])
+            elif stopped:
+                out["waiting"].append(e["team"])
+            else:
+                subject, body = manager_link_message(e)
+                res = sheets._post_to_sender(st["sender_url"], subject, body, [e["email"]], test_to)
+                n = _count_sent(res)
+                if n:
+                    out["sent"] += n
+                    if not test_to:                       # a test run is never recorded as 'emailed'
+                        logged.append([_mgrlink_key(e["team"]), e["division"], e["team"], e["token"][:8], stamp])
+                else:
+                    err = str(res.get("error") or "the email sender gave no reason")[:300]
+                    if "daily email limit" in err:
+                        stopped = True                    # out of sends for today: not a real failure
+                        out["waiting"].append(e["team"])
+                        out["error"] = err
+                    else:
+                        out["failed"].append(e["team"])
+                        out["error"] = out["error"] or err
+    finally:
+        if logged:
+            try:
+                _append_rows(EMAILLOG_TAB, EMAILLOG_HEADERS, logged)    # one write for the whole run
+            except Exception:
+                out["note"] = ("These emails went out but couldn't be recorded, so don't press the button "
+                               "again until you've used 'Mark as already emailed': " + ", ".join(r[2] for r in logged) + ". ")
     if test_to:
-        out["note"] = "Test mode is on, so everything went to %s instead of the managers." % test_to
+        out["note"] += "Test mode is on, so everything went to %s instead of the managers." % test_to
     return out
 
 

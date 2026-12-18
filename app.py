@@ -1515,11 +1515,15 @@ def admin_manager_links():
     """Each team's private manager sign-in link: see them, make or replace one,
     email every manager their own, and turn the general sign-in page off."""
     try:
-        status, error = lineups.manager_link_status(_base_url()), None
+        try:
+            log = lineups._read_email_log()
+        except Exception:
+            log = None
+        status, error = lineups.manager_link_status(_base_url(), log), None
         open_on = lineups.open_signin_on()
     except Exception as e:
-        status, error, open_on = [], str(e), True
-    return render_template("admin/manager-links.html", status=status, error=error,
+        status, error, open_on, log = [], str(e), True, {}
+    return render_template("admin/manager-links.html", status=status, error=error, log_ok=(log is not None),
                            open_on=open_on, result=session.pop("links_result", None),
                            page_title="Manager Links")
 
@@ -1551,18 +1555,39 @@ def admin_manager_links_new():
     return redirect(url_for("admin_manager_links"))
 
 
+@app.route("/admin/manager-links/mark", methods=["POST"])
+@login_required
+@links_unlocked
+def admin_manager_links_mark():
+    """Record that a team's current link was already emailed (e.g. before the record existed)."""
+    div, team = request.form.get("division", ""), request.form.get("team", "")
+    try:
+        if not any(t["team"] == team and t["division"] == div for t in lineups.all_teams()):
+            raise ValueError("unknown team")
+        lineups.mark_emailed(div, team)
+        session["links_result"] = {"msg": "Noted: %s has already been emailed. The button will skip them." % team}
+    except Exception as e:
+        session["links_result"] = {"msg": "Something went wrong: %s" % e, "bad": True}
+    return redirect(url_for("admin_manager_links"))
+
+
 @app.route("/admin/manager-links/send", methods=["POST"])
 @login_required
 @links_unlocked
 def admin_manager_links_send():
     try:
-        r = lineups.send_manager_links(_base_url())
+        r = lineups.send_manager_links(_base_url(), resend=(request.form.get("again") == "1"))
         bits = ["%d email%s sent." % (r["sent"], "" if r["sent"] == 1 else "s")]
         if r["note"]: bits.append(r["note"])
+        if r["skipped"]: bits.append("%d already emailed earlier (skipped)." % len(r["skipped"]))
+        if r["waiting"]:
+            bits.append("Gmail's daily sending limit was reached. Still waiting to be emailed: %s. "
+                        "Press the button again after the limit resets (usually the next day) and only these will be sent."
+                        % ", ".join(r["waiting"]))
         if r["no_email"]: bits.append("No email on file for: %s." % ", ".join(r["no_email"]))
         if r["failed"]: bits.append("Couldn't send to: %s." % ", ".join(r["failed"]))
         if r.get("error"): bits.append("The email sender said: %s" % r["error"])
-        session["links_result"] = {"msg": " ".join(bits), "bad": bool(r["no_email"] or r["failed"] or not r["sent"])}
+        session["links_result"] = {"msg": " ".join(bits), "bad": bool(r["no_email"] or r["failed"] or r["waiting"] or (not r["sent"] and not r["skipped"]))}
     except Exception as e:
         session["links_result"] = {"msg": "Something went wrong: %s" % e, "bad": True}
     return redirect(url_for("admin_manager_links"))

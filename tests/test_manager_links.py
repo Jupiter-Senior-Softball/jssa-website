@@ -32,10 +32,15 @@ def rs(tab, headers, key, team, new):
     assert tab == lineups.MGRLINK_TAB
     rows[:] = [r for r in rows if not (r[0] == key and lineups._same_team(r[2], team))] + [[str(c) for c in r] for r in new]
 lineups._replace_rows = rs
-lineups._append_rows = lambda tab, h, new: (rows.extend([[str(c) for c in r] for r in new]), appends.append(len(new)))
+elog = []                      # the Manager Email Log tab
+def _append(tab, h, new):
+    (rows if tab == lineups.MGRLINK_TAB else elog).extend([[str(c) for c in r] for r in new])
+    appends.append(len(new))
+lineups._append_rows = _append
 appends = []
 _orig = sheets._control_tab_rows
-sheets._control_tab_rows = lambda tab, h, dflt: ([lineups.MGRLINK_HEADERS] + rows) if tab == lineups.MGRLINK_TAB else _orig(tab, h, dflt)
+sheets._control_tab_rows = lambda tab, h, dflt: (([lineups.MGRLINK_HEADERS] + rows) if tab == lineups.MGRLINK_TAB else
+                                                 ([lineups.EMAILLOG_HEADERS] + elog) if tab == lineups.EMAILLOG_TAB else _orig(tab, h, dflt))
 def fresh(): lineups._mgrlink_cache["ts"] = 0.0
 
 def check(label, ok):
@@ -98,6 +103,45 @@ by = {x[0][0]: x for x in sent}
 check("two managers emailed, the one with no address is reported", res["sent"] == 2 and res["no_email"] == ["Cubs"] and not res["failed"])
 check("each email has ONLY that team's link", "/manager/t/" + toks["Aces"] in by["al@example.com"][3] and toks["Bolts"] not in by["al@example.com"][3]
       and "/manager/t/" + toks["Bolts"] in by["ed@example.com"][3] and toks["Cubs"] not in by["ed@example.com"][3] + by["al@example.com"][3])
+# --- Remembering who has been emailed ---------------------------------------------
+check("the two real sends were recorded in the email log", len(elog) == 2 and {r[2] for r in elog} == {"Aces", "Bolts"})
+sent.clear(); again = lineups.send_manager_links("https://example.org/")
+check("pressing again skips managers already emailed (no duplicates)", again["sent"] == 0 and sorted(again["skipped"]) == ["Aces", "Bolts"] and not sent)
+sent.clear(); ra = lineups.send_manager_links("https://example.org/", resend=True)
+check("'email everyone again' does resend to everyone", ra["sent"] == 2 and len(sent) == 2)
+elog.clear(); lineups.mark_emailed("RED", "Aces")
+check("'mark as already emailed' records the team's current link", len(elog) == 1 and elog[0][3] == toks["Aces"][:8])
+sent.clear(); rm = lineups.send_manager_links("https://example.org/")
+check("only the team not yet emailed is sent", rm["sent"] == 1 and rm["skipped"] == ["Aces"] and [x[0][0] for x in sent] == ["ed@example.com"])
+elog.clear(); elog.append(["mgr:aces", "RED", "Aces", "oldcode0", "2026-12-18 10:00:00"])
+sent.clear(); rr = lineups.send_manager_links("https://example.org/")
+check("a team whose link was replaced since the email counts as not emailed", rr["sent"] == 2 and not rr["skipped"])
+page = lineups.manager_link_status("https://example.org", lineups._read_email_log())
+check("the board page knows who is emailed", {x["team"]: x["emailed"] for x in page} == {"Aces": True, "Bolts": True, "Cubs": False})
+# Gmail's daily limit: stop cleanly, record what went out, leave the rest waiting
+elog.clear(); calls = []
+def limited(url, subject, body, rec, test_to="", **k):
+    calls.append(rec[0])
+    return {"ok": True, "sent": 1} if len(calls) == 1 else {"ok": False, "sent": 0, "error": "daily email limit too low - needed 2, only 1 left on this account"}
+sheets._post_to_sender = limited
+rl = lineups.send_manager_links("https://example.org/")
+check("daily limit: first goes out, the next is left waiting (not 'failed')", rl["sent"] == 1 and rl["waiting"] == ["Bolts"] and not rl["failed"] and "daily email limit" in rl["error"])
+check("daily limit: only the one that went out is recorded", [r[2] for r in elog] == ["Aces"])
+sheets._post_to_sender = lambda url, subject, body, rec, test_to="", **k: (sent.append((rec, test_to, subject, body)) or {"ok": True, "sent": len(rec)})
+sent.clear(); rn = lineups.send_manager_links("https://example.org/")
+check("next day: only the waiting manager is emailed", rn["sent"] == 1 and rn["skipped"] == ["Aces"] and [x[0][0] for x in sent] == ["ed@example.com"])
+# If the log can't be read, send nothing rather than risk duplicates
+_real_read = lineups._read_email_log
+def _unreadable(): raise RuntimeError("sheet unreadable")
+lineups._read_email_log = _unreadable
+sent.clear()
+try:
+    lineups.send_manager_links("https://example.org/"); refused = False
+except RuntimeError:
+    refused = True
+check("log unreadable -> nothing sent", refused and not sent)
+lineups._read_email_log = _real_read
+elog.clear()
 # Test mode: the sender really sends the practice email but answers "sent: 0, test: true".
 # That is a success, not a failure. A real failure (error) still counts as one.
 sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": True, "test_mode": True, "test_address": "me@example.com"}
@@ -118,6 +162,7 @@ check("email says to keep it private", "last name" not in by["al@example.com"][3
 sent.clear(); sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": True, "test_mode": True, "test_address": "tom@example.com"}
 lineups.send_manager_links("https://example.org")
 check("test mode sends everything to the test address", sent and all(x[1] == "tom@example.com" for x in sent))
+check("a test-mode run is never recorded as 'emailed'", not elog)
 sent.clear(); sheets.cancellation_settings = lambda: {"sender_url": "", "emails_enabled": True}
 check("no sender -> nothing sent", lineups.send_manager_links("x")["sent"] == 0 and not sent)
 sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": False}
@@ -141,7 +186,11 @@ check("wrong password is refused", "Incorrect password" in ac.post("/admin/manag
 r = ac.post("/admin/manager-links/unlock", data={"password": "  some SECRET "})
 check("right password (case and spaces forgiven, like the board login) unlocks it", r.status_code == 302 and ac.get("/admin/manager-links").status_code == 200)
 html = ac.get("/admin/manager-links").get_data(as_text=True)
-check("admin page lists each team's link and the email buttons", "/manager/t/" + toks["Bolts"] in html and "Email the links" in html and "no email on file" in html and "general sign-in page is ON" in html)
+check("admin page lists each team's link and the email buttons", "/manager/t/" + toks["Bolts"] in html and "not yet emailed" in html and "no email on file" in html and "general sign-in page is ON" in html)
+check("admin page shows who is emailed, offers 'mark as emailed' and 'email everyone again'", "Not emailed yet" in html and "Mark as already emailed" in html and "Email everyone again" in html and "still to email" in html)
+rmk = ac.post("/admin/manager-links/mark", data={"division": "RED", "team": "Aces"})
+check("marking a team as emailed works from the board page", rmk.status_code == 302 and any(r[2] == "Aces" for r in elog) and "✓ Emailed" in ac.get("/admin/manager-links").get_data(as_text=True))
+check("an unknown team can't be marked", ac.post("/admin/manager-links/mark", data={"division": "RED", "team": "Nope"}).status_code == 302 and not any(r[2] == "Nope" for r in elog))
 ac.post("/admin/manager-links/open", data={"on": "0"}); fresh()
 check("admin can turn the general page off", not lineups.open_signin_on())
 ac.post("/admin/manager-links/open", data={"on": "1"}); fresh()
