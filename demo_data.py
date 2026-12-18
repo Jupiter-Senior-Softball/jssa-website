@@ -90,3 +90,35 @@ def shared_team_context():
     return dict(page_title=TEAM, owner={"team": TEAM, "division": DIV, "mode": "division"},
                 mine=next(x for x in t if x["team"] == TEAM), record=(1, 0, 0), table=t,
                 ranked=sum(1 for x in t if x["shown"]), min_games=1, demo=True)
+
+
+# ---------------------------------------------------------------------------
+# Practice mode (/manager/practice): a pretend game to set up and score
+# ---------------------------------------------------------------------------
+_POS = ["P", "C", "1B", "2B", "3B", "SS", "MF", "LF", "LCF", "RCF", "RF"]
+
+
+def practice_game():
+    return {"token": "practice", "dow": "Saturday", "date": "01/09/2027", "time": "9:00 AM",
+            "opponent": OPP, "is_home": True, "field": "Field 1"}
+
+
+def practice_rows():
+    """The pretend roster, in a starting batting order. Everyone is playing."""
+    rows = []
+    for i, p in enumerate(_PLAYERS):
+        rows.append({"name": p[0], "pos": _POS[i] if i < len(_POS) else "", "status": "IN", "sub": False})
+    return rows
+
+
+def practice_pool():
+    return [{"team": OPP, "players": ["Sally Slugger", "Hank Homer", "Gus Glove"]},
+            {"team": "Example Eagles", "players": ["Ellie Example", "Ned Notreal"]}]
+
+
+def practice_score_cfg():
+    keys = [k for k, _ in lineups.STAT_FIELDS]
+    return {"key": "jssa-practice-score", "save_url": "", "csrf": "", "keys": keys,
+            "players": [{"name": r["name"], "pos": r["pos"], "sub": False, "base": {k: 0 for k in keys}}
+                        for r in practice_rows()],
+            "had_saved": False, "team": TEAM, "opp": OPP, "practice": True}
