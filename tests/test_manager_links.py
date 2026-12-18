@@ -107,6 +107,7 @@ check("test mode: practice emails count as sent, not as failures", rt["sent"] ==
 sheets._post_to_sender = lambda url, subject, body, rec, test_to="", **k: {"ok": False, "sent": 0, "error": "unauthorized"}
 rf = lineups.send_manager_links("https://example.org/")
 check("a real sender error is still reported as a failure", rf["sent"] == 0 and sorted(rf["failed"]) == ["Aces", "Bolts"])
+check("and the sender's reason is passed along", rf.get("error") == "unauthorized")
 sheets.cancellation_settings = lambda: {"sender_url": "https://x/exec", "emails_enabled": True, "test_mode": False, "test_address": ""}
 sheets._post_to_sender = lambda url, subject, body, rec, test_to="", **k: (sent.append((rec, test_to, subject, body)) or {"ok": True, "sent": len(rec)})
 check("email has the short steps and the guide link", "HOW IT WORKS" in by["al@example.com"][3] and "Set lineup" in by["al@example.com"][3] and "https://example.org/manager/guide" in by["al@example.com"][3])
