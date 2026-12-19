@@ -70,7 +70,7 @@ posts = []
 sheets._post_to_sender = lambda url, subj, body, rcpts, **k: (posts.append((subj, body, rcpts)) or {"ok": True, "sent": len(rcpts)})
 F = {"name": "Pat Jones", "phone": "561-555-0123", "email": "pat@example.com",
      "divisions": ["Red"], "position": "Either one", "experience": "Some experience",
-     "notes": "Tuesdays", "waiver": True}
+     "notes": "Tuesdays", "waiver_liability": True, "waiver_conduct": True}
 r = sheets.notify_umpire_signup(F)
 subj, body, rcpts = posts[0]
 assert r["ok"] and rcpts == ["rich@example.com", "sg@example.com", "mi@example.com"]
@@ -87,6 +87,6 @@ webapp.app.config["TESTING"] = True
 t = webapp.app.test_client().post("/umpire-signup", data={
     "name": "Pat Jones", "phone": "5615550123", "email": "pat@example.com",
     "divisions": ["Red"], "position": "Either one",
-    "experience": "Some experience", "waiver": "yes"}).get_data(as_text=True)
+    "experience": "Some experience", "waiver_liability": "yes", "waiver_conduct": "yes"}).get_data(as_text=True)
 assert "Thank you, Pat" in t
 print("email trouble: volunteer still sees thanks:", True)

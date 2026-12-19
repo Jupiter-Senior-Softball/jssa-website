@@ -12,7 +12,8 @@ sheets.add_umpire_signup = lambda v: saved.append(v)
 
 GOOD = {"name": "Pat Jones", "phone": "(561) 555-0123", "email": "pat@example.com",
         "divisions": ["Red", "Blue"], "position": "Either one",
-        "experience": "Some experience", "notes": "Tuesdays", "waiver": "yes"}
+        "experience": "Some experience", "notes": "Tuesdays",
+        "waiver_liability": "yes", "waiver_conduct": "yes"}
 
 html = c.get("/umpire-signup").get_data(as_text=True)
 assert "Sign me up to umpire" in html
@@ -25,7 +26,7 @@ print("good sign-up saved once            : True")
 
 for field, bad in [("name", "Pat"), ("phone", "555"), ("email", "nope"),
                    ("divisions", []), ("position", "x"), ("experience", ""),
-                   ("waiver", "")]:
+                   ("waiver_liability", ""), ("waiver_conduct", "")]:
     d = dict(GOOD); d[field] = bad
     n = len(saved)
     r = c.post("/umpire-signup", data=d)

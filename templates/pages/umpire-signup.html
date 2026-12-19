@@ -1,6 +1,6 @@
 {% extends "page_base.html" %}
 {% block eyebrow %}Volunteer{% endblock %}
-{% block sub %}<p class="sub">Help keep our games running. Umpires are fellow JSSA members who give a little time.</p>{% endblock %}
+{% block sub %}<p class="sub">Help keep our games running. You don't have to be a current JSSA member to volunteer.</p>{% endblock %}
 {% block body %}
 <style>
   .ump label,.ump legend{display:block;font-family:var(--display);font-weight:700;color:var(--navy);font-size:1.12rem;margin:0 0 8px}
@@ -83,9 +83,15 @@
     <textarea id="notes" name="notes" maxlength="600">{{ values.notes or '' }}</textarea>
   </div>
 
+  <div class="field">
+    <label class="choice" style="margin:0"><input type="checkbox" name="not_member" value="yes"{% if values.not_member %} checked{% endif %}> I am <strong>not</strong> currently a JSSA member.</label>
+  </div>
+
   <div class="waiver">
-    <label class="choice{% if errors.waiver %} bad{% endif %}" style="margin:0"><input type="checkbox" name="waiver" value="yes"{% if values.waiver %} checked{% endif %}> I am a JSSA member and I have signed the JSSA waiver.</label>
-    {% if errors.waiver %}<div class="msg">{{ errors.waiver }}</div>{% endif %}
+    <label class="choice{% if errors.waiver_liability %} bad{% endif %}" style="margin:0 0 10px"><input type="checkbox" name="waiver_liability" value="yes"{% if values.waiver_liability %} checked{% endif %}> I have reviewed and accept the JSSA <a href="/liability-waiver" target="_blank" rel="noopener">Liability Waiver</a>.</label>
+    {% if errors.waiver_liability %}<div class="msg">{{ errors.waiver_liability }}</div>{% endif %}
+    <label class="choice{% if errors.waiver_conduct %} bad{% endif %}" style="margin:0"><input type="checkbox" name="waiver_conduct" value="yes"{% if values.waiver_conduct %} checked{% endif %}> I have reviewed and accept the JSSA <a href="/code-of-conduct" target="_blank" rel="noopener">Code of Conduct</a>.</label>
+    {% if errors.waiver_conduct %}<div class="msg">{{ errors.waiver_conduct }}</div>{% endif %}
   </div>
 
   <button type="submit" class="btn btn-navy go">Sign me up to umpire</button>

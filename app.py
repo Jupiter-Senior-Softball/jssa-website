@@ -878,12 +878,13 @@ def highlights_debug():
 
 # Interior content pages (rebuilt natively from the league's Google Docs).
 PAGES = {
-    "bylaws":          "JSSA Bylaws",
-    "playing-rules":   "Playing Rules",
-    "code-of-conduct": "Code of Conduct",
-    "hall-of-fame":    "Hall of Fame",
-    "pickup-games":    "Pickup Games Explained",
-    "in-memoriam":     "In Memoriam",
+    "bylaws":           "JSSA Bylaws",
+    "playing-rules":    "Playing Rules",
+    "code-of-conduct":  "Code of Conduct",
+    "liability-waiver": "Liability Waiver",
+    "hall-of-fame":     "Hall of Fame",
+    "pickup-games":     "Pickup Games Explained",
+    "in-memoriam":      "In Memoriam",
 }
 
 
@@ -1051,7 +1052,9 @@ def clean_umpire_form(form):
          "email": one("email", 120), "notes": (form.get("notes") or "").strip()[:600],
          "position": one("position", 30), "experience": one("experience", 30),
          "divisions": [d for d in UMPIRE_DIVISIONS if d in form.getlist("divisions")],
-         "waiver": form.get("waiver") == "yes"}
+         "not_member": form.get("not_member") == "yes",
+         "waiver_liability": form.get("waiver_liability") == "yes",
+         "waiver_conduct": form.get("waiver_conduct") == "yes"}
     err = {}
     if len(v["name"].split()) < 2:
         err["name"] = "Please enter your first and last name."
@@ -1065,8 +1068,10 @@ def clean_umpire_form(form):
         err["position"] = "Please choose where you would like to umpire."
     if v["experience"] not in UMPIRE_EXPERIENCE:
         err["experience"] = "Please choose your experience level."
-    if not v["waiver"]:
-        err["waiver"] = "Volunteer umpires must be JSSA members who have signed the waiver."
+    if not v["waiver_liability"]:
+        err["waiver_liability"] = "Please review and accept the Liability Waiver."
+    if not v["waiver_conduct"]:
+        err["waiver_conduct"] = "Please review and accept the Code of Conduct."
     return v, err
 
 

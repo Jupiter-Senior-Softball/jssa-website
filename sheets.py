@@ -6527,7 +6527,9 @@ def umpire_options():
 UMPIRE_SIGNUPS_TAB = "Umpire Sign-Ups"
 UMPIRE_SIGNUPS_HEADERS = ["Submitted", "Name", "Phone", "Email", "Red", "White",
                           "Blue", "Position", "Experience", "Availability / notes",
-                          "Waiver signed (their word)", "On registered list?"]
+                          "Waiver signed (their word)", "On registered list?",
+                          "Not a current member", "Accepted Liability Waiver",
+                          "Accepted Code of Conduct"]
 
 
 def _name_key(name):
@@ -6566,11 +6568,15 @@ def add_umpire_signup(f):
         ws.update([UMPIRE_SIGNUPS_HEADERS], "A1")
     divs = set(f.get("divisions") or [])
     stamp = datetime.datetime.now(_EASTERN).strftime("%Y-%m-%d %-I:%M %p")
+    both_waivers = f.get("waiver_liability") and f.get("waiver_conduct")
     row = [stamp, f["name"], f["phone"], f["email"],
            "X" if "Red" in divs else "", "X" if "White" in divs else "",
            "X" if "Blue" in divs else "", f["position"], f["experience"],
-           f["notes"], "Yes" if f["waiver"] else "No",
-           "Yes" if is_registered_member(f["name"]) else "Not found"]
+           f["notes"], "Yes" if both_waivers else "No",
+           "Yes" if is_registered_member(f["name"]) else "Not found",
+           "Yes" if f.get("not_member") else "No",
+           "Yes" if f.get("waiver_liability") else "No",
+           "Yes" if f.get("waiver_conduct") else "No"]
     # RAW so a name or note starting with = or + is never run as a formula.
     ws.append_row(row, value_input_option="RAW")
 
@@ -6669,7 +6675,7 @@ def notify_umpire_signup(f):
         if not people:
             return {"ok": False, "sent": 0, "error": "; ".join(problems)}
         divs = ", ".join(f["divisions"])
-        lines = ["A member has volunteered to umpire.", "",
+        lines = ["Someone has volunteered to umpire.", "",
                  "Name:        " + f["name"],
                  "Phone:       " + f["phone"],
                  "Email:       " + f["email"],
@@ -6677,7 +6683,10 @@ def notify_umpire_signup(f):
                  "Position:    " + f["position"],
                  "Experience:  " + f["experience"],
                  "Notes:       " + (f["notes"] or "(none)"),
-                 "Waiver:      says they have signed it",
+                 "Member status: " + ("NOT currently a JSSA member"
+                                      if f.get("not_member") else "says they are a current member"),
+                 "Liability Waiver:  accepted on this form",
+                 "Code of Conduct:   accepted on this form",
                  "On the registered-members list: " +
                  ("yes" if is_registered_member(f["name"]) else "not found - please check"),
                  "", "To approve them, add their name to the Umpires tab. "
