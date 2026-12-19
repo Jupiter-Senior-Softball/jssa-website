@@ -16,6 +16,10 @@
   .ump .msg{color:#a31419;font-weight:600;margin-top:8px}
   .ump .alert{background:var(--red-tint);border:2px solid var(--red);border-radius:12px;padding:16px 18px;margin:0 0 28px;color:#7d1013;font-weight:600}
   .ump .waiver{background:var(--blue-tint);border-radius:12px;padding:18px;margin:0 0 26px}
+  .ump .choice.locked{cursor:not-allowed;opacity:.55}
+  .ump .choice.locked input{cursor:not-allowed}
+  .ump .lockhint{display:block;font-family:var(--body);font-weight:600;font-size:.92rem;color:var(--red);margin:-6px 0 10px 44px}
+  .ump .lockhint.ok{color:#1c8a44}
   .ump .go{width:100%;min-height:62px;font-size:1.25rem}
   .ump .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
   .thanks{text-align:center;padding:10px 0}
@@ -88,10 +92,45 @@
   </div>
 
   <div class="waiver">
-    <label class="choice{% if errors.waiver_liability %} bad{% endif %}" style="margin:0 0 10px"><input type="checkbox" name="waiver_liability" value="yes"{% if values.waiver_liability %} checked{% endif %}> I have reviewed and accept the JSSA <a href="/liability-waiver" target="_blank" rel="noopener">Liability Waiver</a>.</label>
+    <label class="choice{% if errors.waiver_liability %} bad{% endif %}" id="lbl-liability" style="margin:0 0 4px"><input type="checkbox" id="cb-liability" name="waiver_liability" value="yes" aria-describedby="hint-liability"{% if values.waiver_liability %} checked{% endif %}> I have reviewed and accept the JSSA <a href="/liability-waiver" target="_blank" rel="noopener" id="link-liability">Liability Waiver</a>.</label>
+    <span class="lockhint" id="hint-liability" hidden>Open the link above first &mdash; the box unlocks once you have.</span>
     {% if errors.waiver_liability %}<div class="msg">{{ errors.waiver_liability }}</div>{% endif %}
-    <label class="choice{% if errors.waiver_conduct %} bad{% endif %}" style="margin:0"><input type="checkbox" name="waiver_conduct" value="yes"{% if values.waiver_conduct %} checked{% endif %}> I have reviewed and accept the JSSA <a href="/code-of-conduct" target="_blank" rel="noopener">Code of Conduct</a>.</label>
+    <label class="choice{% if errors.waiver_conduct %} bad{% endif %}" id="lbl-conduct" style="margin:0 0 4px"><input type="checkbox" id="cb-conduct" name="waiver_conduct" value="yes" aria-describedby="hint-conduct"{% if values.waiver_conduct %} checked{% endif %}> I have reviewed and accept the JSSA <a href="/code-of-conduct" target="_blank" rel="noopener" id="link-conduct">Code of Conduct</a>.</label>
+    <span class="lockhint" id="hint-conduct" hidden>Open the link above first &mdash; the box unlocks once you have.</span>
     {% if errors.waiver_conduct %}<div class="msg">{{ errors.waiver_conduct }}</div>{% endif %}
+    <script>
+    (function(){
+      // Progressive enhancement: if this script can't run for any reason, the
+      // checkboxes stay exactly as the HTML rendered them (enabled) so the
+      // form is never impossible to submit -- the lock only ever makes the
+      // form stricter, never breaks it.
+      function wire(linkId, boxId, lblId, hintId, storeKey){
+        var link = document.getElementById(linkId), box = document.getElementById(boxId),
+            lbl = document.getElementById(lblId), hint = document.getElementById(hintId);
+        if (!link || !box || !lbl || !hint) return;
+        function unlock(){
+          box.disabled = false;
+          lbl.classList.remove('locked');
+          hint.textContent = '\u2713 Opened \u2014 you may check this box.';
+          hint.classList.add('ok');
+          try { sessionStorage.setItem(storeKey, '1'); } catch(e){}
+        }
+        var already = false;
+        try { already = sessionStorage.getItem(storeKey) === '1'; } catch(e){}
+        if (already) {
+          unlock();
+        } else {
+          box.disabled = true;
+          box.checked = false;
+          lbl.classList.add('locked');
+          hint.hidden = false;
+        }
+        link.addEventListener('click', unlock);
+      }
+      wire('link-liability', 'cb-liability', 'lbl-liability', 'hint-liability', 'ump_opened_liability');
+      wire('link-conduct', 'cb-conduct', 'lbl-conduct', 'hint-conduct', 'ump_opened_conduct');
+    })();
+    </script>
   </div>
 
   <button type="submit" class="btn btn-navy go">Sign me up to umpire</button>
