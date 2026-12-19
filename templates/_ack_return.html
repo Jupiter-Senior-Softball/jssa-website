@@ -1,0 +1,13 @@
+{# Shown only when a visitor arrived from the umpire sign-up form (?from=umpire-signup).
+   Checking the box and submitting marks this document accepted for that form and
+   sends them straight back to finish it. Needs: ack_which ("liability"/"conduct"),
+   ack_label (the document's display name). #}
+<div style="background:var(--blue-tint);border:2px solid var(--blue);border-radius:14px;padding:20px;margin:36px 0 0">
+  <form method="post" action="{{ url_for('umpire_signup_ack', which=ack_which) }}">
+    <label style="display:flex;align-items:center;gap:14px;min-height:54px;padding:10px 16px;margin:0 0 14px;background:#fff;border:2px solid #8a94a8;border-radius:10px;cursor:pointer;font-family:var(--body);font-weight:500;font-size:1.1rem;color:var(--ink)">
+      <input type="checkbox" name="ack" value="yes" required style="width:28px;height:28px;flex:none;accent-color:var(--blue)">
+      I have read and accept this {{ ack_label }}.
+    </label>
+    <button type="submit" class="btn btn-navy" style="width:100%;min-height:56px;font-size:1.15rem">Continue to the application &rarr;</button>
+  </form>
+</div>

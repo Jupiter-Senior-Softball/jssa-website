@@ -1041,6 +1041,14 @@ UMPIRE_DIVISIONS = ("Red", "White", "Blue")
 UMPIRE_POSITIONS = ("Behind the plate", "On the bases", "Either one")
 UMPIRE_EXPERIENCE = ("New to umpiring", "Some experience", "Very experienced")
 
+# Reading the Liability Waiver / Code of Conduct and checking the box at the
+# bottom of each page sets one of these session keys, which is what lets the
+# matching checkbox on the sign-up form show as checked when they're sent
+# back. UMPIRE_ACK_SLUGS maps the page slug to the short name used in the
+# session key and in the /umpire-signup/ack/<which> URL.
+UMPIRE_ACK_SLUGS = {"liability-waiver": "liability", "code-of-conduct": "conduct"}
+UMPIRE_ACK_SESSION_KEYS = {"liability": "ump_ack_liability", "conduct": "ump_ack_conduct"}
+
 
 def clean_umpire_form(form):
     """(values, errors) from a submitted sign-up. Errors are plain sentences
@@ -1052,7 +1060,6 @@ def clean_umpire_form(form):
          "email": one("email", 120), "notes": (form.get("notes") or "").strip()[:600],
          "position": one("position", 30), "experience": one("experience", 30),
          "divisions": [d for d in UMPIRE_DIVISIONS if d in form.getlist("divisions")],
-         "not_member": form.get("not_member") == "yes",
          "waiver_liability": form.get("waiver_liability") == "yes",
          "waiver_conduct": form.get("waiver_conduct") == "yes"}
     err = {}
@@ -1077,8 +1084,11 @@ def clean_umpire_form(form):
 
 @app.route("/umpire-signup", methods=["GET", "POST"])
 def umpire_signup():
-    ctx = {"page_title": "Volunteer Umpire Sign-Up", "values": {}, "errors": {},
-           "divisions": UMPIRE_DIVISIONS, "positions": UMPIRE_POSITIONS,
+    ack_liability = session.get(UMPIRE_ACK_SESSION_KEYS["liability"], False)
+    ack_conduct = session.get(UMPIRE_ACK_SESSION_KEYS["conduct"], False)
+    ctx = {"page_title": "Volunteer Umpire Sign-Up",
+           "values": {"waiver_liability": ack_liability, "waiver_conduct": ack_conduct},
+           "errors": {}, "divisions": UMPIRE_DIVISIONS, "positions": UMPIRE_POSITIONS,
            "experience": UMPIRE_EXPERIENCE, "done": False, "problem": ""}
     if request.method == "POST":
         if request.form.get("website"):
@@ -1093,6 +1103,8 @@ def umpire_signup():
                 sheets.add_umpire_signup(values)
                 ctx["done"] = True
                 ctx["values"] = {"name": values["name"]}
+                session.pop(UMPIRE_ACK_SESSION_KEYS["liability"], None)
+                session.pop(UMPIRE_ACK_SESSION_KEYS["conduct"], None)
                 # The sign-up is safely saved; telling the board is a bonus and
                 # must never turn a saved sign-up into an error for the volunteer.
                 note = sheets.notify_umpire_signup(values)
@@ -1107,12 +1119,35 @@ def umpire_signup():
     return render_template("pages/umpire-signup.html", **ctx)
 
 
+@app.route("/umpire-signup/ack/<which>", methods=["POST"])
+def umpire_signup_ack(which):
+    """The "I have read and accept this ___" box at the bottom of the
+    Liability Waiver / Code of Conduct page, reached from the sign-up form.
+    Checking it and submitting sends the visitor right back to finish the
+    form, with that document now marked accepted."""
+    key = UMPIRE_ACK_SESSION_KEYS.get(which)
+    if key is None:
+        abort(404)
+    if request.form.get("ack") == "yes":
+        session[key] = True
+    return redirect(url_for("umpire_signup"))
+
+
 @app.route("/<slug>")
 def page(slug):
     title = PAGES.get(slug)
     if title is None:
         abort(404)
     ctx = {"page_title": title}
+    # The umpire sign-up form links here with ?from=umpire-signup so the
+    # waiver / code-of-conduct pages can offer a "check this box to go back
+    # and finish the application" box at the bottom. Any other visitor sees
+    # the page exactly as before.
+    ack_which = UMPIRE_ACK_SLUGS.get(slug)
+    if ack_which and request.args.get("from") == "umpire-signup":
+        ctx["show_ack"] = True
+        ctx["ack_which"] = ack_which
+        ctx["ack_label"] = title
     if slug == "in-memoriam":
         try:
             added = sheets.in_memoriam_entries()

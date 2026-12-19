@@ -6528,8 +6528,7 @@ UMPIRE_SIGNUPS_TAB = "Umpire Sign-Ups"
 UMPIRE_SIGNUPS_HEADERS = ["Submitted", "Name", "Phone", "Email", "Red", "White",
                           "Blue", "Position", "Experience", "Availability / notes",
                           "Waiver signed (their word)", "On registered list?",
-                          "Not a current member", "Accepted Liability Waiver",
-                          "Accepted Code of Conduct"]
+                          "Accepted Liability Waiver", "Accepted Code of Conduct"]
 
 
 def _name_key(name):
@@ -6574,7 +6573,6 @@ def add_umpire_signup(f):
            "X" if "Blue" in divs else "", f["position"], f["experience"],
            f["notes"], "Yes" if both_waivers else "No",
            "Yes" if is_registered_member(f["name"]) else "Not found",
-           "Yes" if f.get("not_member") else "No",
            "Yes" if f.get("waiver_liability") else "No",
            "Yes" if f.get("waiver_conduct") else "No"]
     # RAW so a name or note starting with = or + is never run as a formula.
@@ -6683,8 +6681,6 @@ def notify_umpire_signup(f):
                  "Position:    " + f["position"],
                  "Experience:  " + f["experience"],
                  "Notes:       " + (f["notes"] or "(none)"),
-                 "Member status: " + ("NOT currently a JSSA member"
-                                      if f.get("not_member") else "says they are a current member"),
                  "Liability Waiver:  accepted on this form",
                  "Code of Conduct:   accepted on this form",
                  "On the registered-members list: " +
