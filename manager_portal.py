@@ -337,11 +337,16 @@ def lineup_page(ent, token):
             rows = [{"name": n, "pos": "", "status": "IN", "sub": False} for n in names]
     if rows is None:
         rows = lineups.editor_rows(div, team, game)
+    has_saved = lineups.saved_lineup(div, team, game) is not None
+    # The opponent's lineup only shows once you've saved your own -- same
+    # courtesy as trading batting orders at the plate, nobody edits theirs
+    # in response to what the other side already turned in.
+    opp_lineup = lineups.opponent_lineup(div, team, game) if has_saved else None
     return render_template(
         "manager/lineup.html", page_title="Set Lineup", ent=ent, game=game,
         rows=rows, positions=lineups.POSITIONS,
         pool=lineups.sub_pool(div, team), problems=problems, warnings=warnings,
-        has_saved=lineups.saved_lineup(div, team, game) is not None)
+        has_saved=has_saved, opp_lineup=opp_lineup)
 
 
 @bp.route("/game/<token>/print")

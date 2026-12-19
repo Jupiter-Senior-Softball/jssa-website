@@ -332,6 +332,13 @@ def saved_lineup(division, team, game):
     return _ordered(recs) if recs else None
 
 
+def opponent_lineup(division, team, game):
+    """The OTHER team's saved lineup for this same game, or None if they
+    haven't saved one yet. `game` is one of this team's own game dicts (it
+    already carries `opponent`), so the game_key lines up for both sides."""
+    return saved_lineup(division, game.get("opponent", ""), game)
+
+
 def latest_lineup(team):
     """The team's most recently saved lineup from ANY game (subs removed) — the
     starting point offered for a game with nothing saved yet. None if never."""
