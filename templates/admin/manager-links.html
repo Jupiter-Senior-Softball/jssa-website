@@ -21,8 +21,15 @@
 <div class="box">
   <h2 style="margin:0 0 6px;padding:0;border:none;font-size:1.3rem">Step 1 &mdash; Email every manager their own link</h2>
   <p>Creates a link for any team that doesn't have one, then emails each manager <em>only their own team's</em> link at the address in the JSSA Players sheet. Uses the same sender and test mode as the weather emails (in test mode all of them go to your test address).</p>
-  <form method="post" action="{{ url_for('admin_manager_links_send') }}" onsubmit="return confirm('Email every manager their private link now?')">
-    <button class="btn btn-navy" type="submit" style="min-height:56px;font-size:1.1rem">✉ Email the links</button></form>
+  {% if not log_ok %}<div class="msg bad">Couldn't read the record of who has been emailed just now, so the "emailed" marks below may be wrong. Reload in a minute before sending. (The button will refuse to send until it can check.)</div>{% endif %}
+  {% set n_sent = status|selectattr('emailed')|list|length %}{% set n_todo = status|rejectattr('emailed')|selectattr('email')|list|length %}
+  <p><strong>{{ n_sent }}</strong> already emailed &middot; <strong>{{ n_todo }}</strong> still to email{% if status|rejectattr('email')|list %} &middot; {{ status|rejectattr('email')|list|length }} with no email on file{% endif %}.
+     The button only emails managers who <em>haven't</em> been emailed their current link, so it is safe to press again after a partial send or the next day.</p>
+  <form method="post" action="{{ url_for('admin_manager_links_send') }}" onsubmit="return confirm('Email the {{ n_todo }} manager(s) who have not been emailed yet?')">
+    <button class="btn btn-navy" type="submit" style="min-height:56px;font-size:1.1rem">✉ Email the {{ n_todo }} manager{{ '' if n_todo == 1 else 's' }} not yet emailed</button></form>
+  <form method="post" action="{{ url_for('admin_manager_links_send') }}" style="margin-top:10px" onsubmit="return confirm('This emails EVERY manager again, including those who already got it. Are you sure?')">
+    <input type="hidden" name="again" value="1">
+    <button class="new" type="submit">Email everyone again (including those already emailed)</button></form>
   <form method="post" action="{{ url_for('admin_manager_links_create') }}" style="margin-top:10px">
     <button class="new" type="submit">Just create any missing links (no email)</button></form>
 </div>
@@ -39,10 +46,14 @@
 {% for t in status %}
   <div class="team">
     <h3>{{ t.team }} <small style="font-weight:600;color:var(--muted)">· {{ t.division }} · {{ t.manager }}{% if not t.email %} · <span style="color:#b3151b">no email on file</span>{% endif %}</small></h3>
+    {% if t.emailed %}<p style="margin:4px 0;color:#1a7f4b;font-weight:700">✓ Emailed{% if t.emailed_at %} {{ t.emailed_at[:10] }}{% endif %}</p>{% elif t.url %}<p style="margin:4px 0;color:#7a5b12;font-weight:700">Not emailed yet</p>{% endif %}
     {% if t.url %}<input type="text" readonly value="{{ t.url }}" aria-label="Private link for {{ t.team }}" onfocus="this.select()">{% else %}<p style="margin:6px 0">No link yet.</p>{% endif %}
     <form method="post" action="{{ url_for('admin_manager_links_new') }}" onsubmit="return confirm('Make a new link for {{ t.team|replace("'", "") }}? The old one will stop working and the manager will be signed out.')">
       <input type="hidden" name="division" value="{{ t.division }}"><input type="hidden" name="team" value="{{ t.team }}">
       <button class="new" type="submit">{{ "Make a new link" if t.url else "Create link" }}</button></form>
+    {% if t.url and not t.emailed %}<form method="post" action="{{ url_for('admin_manager_links_mark') }}" style="margin-top:8px">
+      <input type="hidden" name="division" value="{{ t.division }}"><input type="hidden" name="team" value="{{ t.team }}">
+      <button class="new" type="submit">Mark as already emailed</button></form>{% endif %}
   </div>
 {% else %}<p>No teams with a marked manager were found.</p>{% endfor %}
 {% endblock %}

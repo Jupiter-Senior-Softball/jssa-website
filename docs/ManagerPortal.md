@@ -168,3 +168,14 @@ Public, no sign-in, noindex pages that show what a manager and a player see, usi
 - `/manager/demo/team-page` — the shared team page
 
 To change the sample, edit `demo_data.py`. To remove it, delete the `demo_*` routes in `manager_portal.py`. Test: `tests/test_demo_page.py`.
+
+## Practice area for managers (`/manager/practice`)
+
+A public, noindex, no-sign-in playground using the same pretend team as the sample pages ("Demo Dolphins"). **Nothing is read from or saved to the Google Sheets**, and a manager's real team page is never touched.
+
+- `/manager/practice` — hub with three steps: set a lineup, score a game, see the sample pages.
+- `/manager/practice/lineup` — the real lineup page with pretend players. "Save lineup" shows a printable score sheet built from what was typed in; nothing is stored.
+- `/manager/practice/score` — the real live scorebook with its save address switched off (`save_url` is empty), so plays stay in the phone's own storage under their own key (`jssa-practice-score`). "Start this game over" clears it.
+- The sample pages (`/manager/demo`…) are linked from the hub. A "Practice area" link also sits on the manager games page and the sign-in page.
+
+To change the pretend roster, edit `demo_data.py`. To remove it all, delete the `practice_*` routes in `manager_portal.py`. Test: `tests/test_practice.py`.

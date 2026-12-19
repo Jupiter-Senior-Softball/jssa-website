@@ -1071,8 +1071,9 @@ def send_reminders(base_url):
             continue
         subject, body = reminder_message(t, base_url)
         res = sheets._post_to_sender(st["sender_url"], subject, body, [t["email"]], test_to)
-        if res.get("sent"):
-            out["sent"] += int(res["sent"])
+        n = _count_sent(res)
+        if n:
+            out["sent"] += n
         else:
             out["failed"].append(t["team"])
     if test_to:
@@ -1251,14 +1252,34 @@ def make_team_link(division, team):
     return tok
 
 
+def _append_rows(tab, headers, new_rows):
+    """Add rows to the end of `tab` in ONE write (creating the tab if needed)."""
+    import gspread
+    sh = sheets._control_sheet(readonly=False)
+    try:
+        ws = sh.worksheet(tab)
+    except gspread.WorksheetNotFound:
+        ws = sh.add_worksheet(title=tab, rows=1000, cols=len(headers))
+        ws.update([headers], "A1")
+    ws.append_rows(new_rows, value_input_option="RAW")
+
+
 def ensure_team_links():
-    """Give every team with a manager a link if it has none. Returns how many were made."""
-    made = 0
+    """Give every team a link if it has none, all in one go (one read and one
+    write, so Google's per-minute limit is never hit). Returns how many were made."""
+    _mgrlink_changed()                       # look at the sheet as it is right now
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    new, seen = [], set()
     for t in all_teams():
-        if not team_link_token(t["team"]):
-            make_team_link(t["division"], t["team"])
-            made += 1
-    return made
+        key = _mgrlink_key(t["team"])
+        if key in seen or team_link_token(t["team"]):
+            continue
+        seen.add(key)
+        new.append([key, t["division"], t["team"], secrets.token_urlsafe(16), stamp])
+    if new:
+        _append_rows(MGRLINK_TAB, MGRLINK_HEADERS, new)
+        _mgrlink_changed()
+    return len(new)
 
 
 def open_signin_on():
@@ -1277,8 +1298,35 @@ def set_open_signin(on):
     _mgrlink_changed()
 
 
-def manager_link_status(base_url):
-    """For the board page: [{division, team, manager, email, url}]."""
+EMAILLOG_TAB = "Manager Email Log"
+EMAILLOG_HEADERS = ["Key", "Division", "Team", "Link Code", "Sent At"]
+
+
+def _read_email_log():
+    """{team key: {code, at}} for every link email already sent (newest row wins).
+    Raises if the sheet can't be read, so a send never guesses."""
+    rows = sheets._control_tab_rows(EMAILLOG_TAB, EMAILLOG_HEADERS, [])
+    out = {}
+    if rows:
+        cols = {sheets._clean(c).lower(): i for i, c in enumerate(rows[0])}
+        read = sheets._row_reader(cols)
+        for r in rows[1:]:
+            g = read(r)
+            if g("key"):
+                out[g("key")] = {"code": g("link code"), "at": g("sent at")}
+    return out
+
+
+def _was_emailed(log, team, token):
+    """True if THIS team's CURRENT link was already emailed. A replaced link has a
+    new code, so the manager counts as not yet emailed again."""
+    row = (log or {}).get(_mgrlink_key(team))
+    return bool(row and token and row["code"] == token[:8])
+
+
+def manager_link_status(base_url, log=None):
+    """For the board page: [{division, team, manager, email, url, token, emailed, emailed_at}].
+    `log` is the email log (see _read_email_log); None = don't know (page only)."""
     try:
         exact, loose = sheets._email_lookup()
     except Exception:
@@ -1288,42 +1336,110 @@ def manager_link_status(base_url):
     for t in all_teams():
         tok = team_link_token(t["team"])
         mgr = mgrs.get((t["division"], t["team"]), "")
+        sent = _was_emailed(log, t["team"], tok)
         out.append({"division": t["division"], "team": t["team"], "manager": mgr,
-                    "email": sheets._find_email(mgr, exact, loose),
-                    "url": ("%s/manager/t/%s" % (base_url.rstrip("/"), tok)) if tok else ""})
+                    "email": sheets._find_email(mgr, exact, loose), "token": tok,
+                    "url": ("%s/manager/t/%s" % (base_url.rstrip("/"), tok)) if tok else "",
+                    "emailed": sent, "emailed_at": (log or {}).get(_mgrlink_key(t["team"]), {}).get("at", "") if sent else ""})
     return out
+
+
+def mark_emailed(division, team):
+    """Record that this team's current link has already been emailed (e.g. sent
+    before this record existed). Writes one row."""
+    tok = team_link_token(team)
+    if not tok:
+        raise ValueError("this team has no link yet")
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    _append_rows(EMAILLOG_TAB, EMAILLOG_HEADERS, [[_mgrlink_key(team), division, team, tok[:8], stamp]])
+
+
+def _count_sent(res):
+    """How many emails the sender script says it delivered. In TEST MODE the
+    script really does send the practice email to the test address, but reports
+    'sent: 0, test: true' - that is a success, not a failure."""
+    n = int(res.get("sent") or 0)
+    if n:
+        return n
+    if res.get("test") and res.get("ok", True) and not res.get("error"):
+        return 1
+    return 0
 
 
 def manager_link_message(entry):
     first = entry["manager"].split()[0] if entry["manager"] else "Coach"
-    subject = "Your private JSSA manager link (%s)" % entry["team"]
+    base = entry["url"].split("/manager/t/")[0]
+    subject = "Winter schedules and rosters are posted, plus your new manager page (%s)" % entry["team"]
     body = (
         "Hi %s,\n\n"
-        "Here is your own private link for the JSSA manager page. It opens the sign-in "
-        "for %s only (just open it, there is no sign-in):\n\n"
-        "%s\n\n"
+        "The winter schedules and rosters have been posted on the league website and are now "
+        "available for all managers and players to review:\n"
+        "  Rosters:   %s/league/rosters\n"
+        "  Schedules: %s/league/schedules\n\n"
+        "Along with that, we've added some tools to help managers run their teams. Your team (%s) "
+        "now has its own private manager page. It can do the paperwork of running a team for you. "
+        "Whether you use it, and how much of it, is entirely up to you. None of it is required.\n\n"
+        "A NOTE ABOUT THE SYSTEM\n"
+        "This is a very advanced system, created for our website by the AI assistants that help "
+        "us run it. To be clear: league-wide reporting of individual player stats has not been "
+        "endorsed league-wide. What you do with this tool and whether you share anything with "
+        "your players is each manager's choice.\n\n"
+        "YOUR PRIVATE LINK (just open it, no sign-in or password):\n"
+        "%s\n"
+        "Please save it as a bookmark on your phone, and keep it to yourself: anyone who has it can "
+        "open your team's page. If it ever gets out, tell Tom and he'll make you a new one.\n\n"
+        "WHAT IT CAN DO FOR YOU\n"
+        "  - Lineups: choose who's playing, positions and batting order. Add a sub from another team if you're short. Print it out and post it at the field during the game.\n"
+        "  - Score sheets: print a ready-made score sheet with your lineup already filled in.\n"
+        "  - Score the games on your phone (or an iPad): tap each result and it counts the outs, "
+        "moves the runners and adds up everyone's numbers. It works with no signal at the field, "
+        "and any player can take the phone for a few innings.\n"
+        "  - Team and player stats: batting averages and season totals, worked out for you. You choose how much you want to share with your team.\n"
+        "  - Stats for your players (optional): each player can get a private page with only their "
+        "own numbers.\n\n"
+        "PRACTICE FIRST: before our season starts you can try everything with a pretend team. "
+        "Nothing you do there is saved or seen by anyone, so play around. Score a pretend game on your phone, "
+        "then tap \"See what this game produced\" to see the team stats and player page your game "
+        "would create, next to four pretend teams in your division:\n"
+        "%s/manager/practice\n\n"
         "HOW IT WORKS (the short version)\n"
         "  1. Open your link. Save the link as a bookmark.\n"
         "  2. Before a game: tap \"Set lineup\", choose who's playing, positions and batting order, and Save.\n"
-        "  3. Tap \"Print score sheet\" to print the lineup and keep score on it.\n"
-        "  4. After the game: tap \"Enter game stats\" and type in the numbers from the sheet. "
-        "(Short on time? Just fill in AB and H.) A spouse or player can do this for you with a "
-        "scorekeeper link, which you make on your \"Team Stats\" page.\n\n"
+        "  3. At the game: tap \"Score live\" on your phone, or \"Print score sheet\" to keep score on paper.\n"
+        "  4. After the game: if you kept score on paper, tap \"Enter game stats\" and type in the numbers. "
+        "(Short on time? Just fill in AB and H.)\n\n"
+        "NOT YOUR THING? No problem. Hand it to a teammate who'd enjoy it. They can score from a phone, "
+        "or you can make them a \"scorekeeper link\" on your Team Stats page, which lets them enter "
+        "scores and nothing else. Share the job with one or two players and nobody gets stuck with all of it.\n\n"
+        "A SUGGESTION ABOUT PLAYER STATS\n"
+        "Before you share anyone's numbers, ask your team how they feel about it. Seeing their own "
+        "stats can be a real motivator for some players, and others may prefer to keep theirs private. "
+        "Whatever your team decides, you stay in control: a player only gets a stats page if you send "
+        "them their link, and anyone who objects can simply be left out. You can also untick any player "
+        "on your Team Stats page so they never appear on the league-wide leaders list.\n\n"
+        "WHY IT WORKS BEST WHEN EVERYONE JOINS IN\n"
+        "Several managers have indicated that they want to use this, and some said they would wholeheartedly "
+        "endorse it if the other managers in their division used it too. That's when it gets "
+        "interesting: when every team in a division enters its games, managers and players can see "
+        "how their team compares with the others in the division (team numbers only, never other "
+        "teams' individual players). If you're willing, please consider giving it a try so your "
+        "division can have that. And again, it's your call.\n\n"
         "Step-by-step instructions with all the details: %s/manager/guide\n\n"
-        "This link replaces the general manager link from the first email. Please keep it to "
-        "yourself: anyone who has it can open your team's lineups and "
-        "stats. If it ever gets out, tell Tom and he'll make you a new one.\n\n"
-        "Thanks for helping with the test!\n"
-        "— Jupiter Senior Softball Association\n"
-    ) % (first, entry["team"], entry["url"], entry["url"].split("/manager/t/")[0])
+        "Questions or trouble? Just reply to this email.\n\n"
+        "Thanks for managing this season!\n"
+        "— Tom, Jupiter Senior Softball Association\n"
+    ) % (first, base, base, entry["team"], entry["url"], base, base)
     return subject, body
 
 
-def send_manager_links(base_url):
+def send_manager_links(base_url, resend=False):
     """Make any missing links, then email each manager ONLY their own team's link.
+    Managers whose current link was already emailed are skipped (unless `resend`),
+    so the button can be pressed again after a partial send without duplicates.
     Same sender, off-switch and test mode as the other league emails.
-    Returns {'sent', 'no_email': [teams], 'failed': [teams], 'note'}."""
-    out = {"sent": 0, "no_email": [], "failed": [], "note": ""}
+    If Gmail's daily limit is reached it stops cleanly; the rest stay 'waiting'.
+    Returns {'sent', 'no_email', 'failed', 'skipped', 'waiting': [teams], 'note', 'error'}."""
+    out = {"sent": 0, "no_email": [], "failed": [], "skipped": [], "waiting": [], "note": "", "error": ""}
     st = sheets.cancellation_settings()
     if not st.get("emails_enabled"):
         out["note"] = 'Emails are switched off in the "Cancellation Settings" tab.'
@@ -1331,22 +1447,47 @@ def send_manager_links(base_url):
     if not st.get("sender_url"):
         out["note"] = 'No sender address is set up yet in the "Cancellation Settings" tab.'
         return out
+    log = {} if resend else _read_email_log()      # raises if unreadable: never guess and risk duplicates
     ensure_team_links()
     test_to = st.get("test_address", "") if st.get("test_mode") else ""
-    for e in manager_link_status(base_url):
-        if not e["url"]:
-            out["failed"].append(e["team"])
-        elif not e["email"]:
-            out["no_email"].append(e["team"])
-        else:
-            subject, body = manager_link_message(e)
-            res = sheets._post_to_sender(st["sender_url"], subject, body, [e["email"]], test_to)
-            if res.get("sent"):
-                out["sent"] += int(res["sent"])
-            else:
+    stamp = datetime.datetime.now(sheets._EASTERN).strftime("%Y-%m-%d %H:%M:%S")
+    logged, stopped = [], False
+    try:
+        for e in manager_link_status(base_url, log):
+            if not e["url"]:
                 out["failed"].append(e["team"])
+            elif not e["email"]:
+                out["no_email"].append(e["team"])
+            elif e["emailed"]:
+                out["skipped"].append(e["team"])
+            elif stopped:
+                out["waiting"].append(e["team"])
+            else:
+                subject, body = manager_link_message(e)
+                res = sheets._post_to_sender(st["sender_url"], subject, body, [e["email"]], test_to)
+                n = _count_sent(res)
+                if n:
+                    out["sent"] += n
+                    if not test_to:                       # a test run is never recorded as 'emailed'
+                        logged.append([_mgrlink_key(e["team"]), e["division"], e["team"], e["token"][:8], stamp])
+                else:
+                    err = str(res.get("error") or "the email sender gave no reason")[:300]
+                    if "daily email limit" in err:
+                        stopped = True                    # out of sends for today: not a real failure
+                        out["waiting"].append(e["team"])
+                        out["error"] = err
+                    else:
+                        out["failed"].append(e["team"])
+                        out["error"] = out["error"] or err
+    finally:
+        if logged:
+            try:
+                _append_rows(EMAILLOG_TAB, EMAILLOG_HEADERS, logged)    # one write for the whole run
+            except Exception:
+                out["note"] = ("These emails went out but couldn't be recorded, so don't press the button "
+                               "again until you've used 'Mark as already emailed': " + ", ".join(r[2] for r in logged) + ". ")
     if test_to:
-        out["note"] = "Test mode is on, so everything went to %s instead of the managers." % test_to
+        out["note"] += "Test mode is on, so everything went to %s instead of the managers." % test_to
     return out
 
 
@@ -1552,8 +1693,9 @@ def send_player_links(division, team, roster_names, base_url, manager):
             continue
         subject, body = player_link_message(e["name"], team, manager, e["url"])
         res = sheets._post_to_sender(st["sender_url"], subject, body, [addr], test_to)
-        if res.get("sent"):
-            out["sent"] += int(res["sent"])
+        n = _count_sent(res)
+        if n:
+            out["sent"] += n
         else:
             out["failed"].append(e["name"])
     if test_to:

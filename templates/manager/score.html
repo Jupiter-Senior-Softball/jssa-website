@@ -65,6 +65,7 @@
   .foot .btn{min-height:56px;font-size:1.1rem}
 </style>
 
+{% if practice %}{% include "manager/_practice_banner.html" %}{% endif %}
 {% if cfg.had_saved %}<div class="status wait" id="had">Stats for this game were already saved. Scoring here <strong>continues from those numbers</strong> and replaces them when it saves.</div>{% endif %}
 <div class="topbar"><span>{{ ent.team }} <small>vs. {{ game.opponent }} · {{ game.date }}</small></span><a href="{{ back_url }}">← Back to my games</a></div>
 <div class="status wait" id="sync" role="status" aria-live="polite">Getting ready…</div>
@@ -78,11 +79,12 @@
 <div class="dock" id="dock" aria-live="polite"></div>
 
 <div class="foot">
-  <button class="btn btn-navy" type="button" id="saveNow">Save to the website now</button>
+  {% if not practice %}<button class="btn btn-navy" type="button" id="saveNow">Save to the website now</button>{% endif %}
+  {% if practice %}<button class="btn btn-navy" type="button" id="seeResult">📊 See what this game produced</button>{% endif %}
   <a class="btn btn-ghost" href="{{ back_url }}">Done</a>
   <button class="btn btn-ghost" type="button" id="reset">Start this game over</button>
 </div>
-<p style="color:var(--muted);margin-top:14px">Tip: open this page once while you have Wi-Fi, before you go to the field. It then keeps working with no signal, and sends everything the next time the device is online.</p>
+{% if not practice %}<p style="color:var(--muted);margin-top:14px">Tip: open this page once while you have Wi-Fi, before you go to the field. It then keeps working with no signal, and sends everything the next time the device is online.</p>{% endif %}
 
 <script>
 (function(){
@@ -307,6 +309,7 @@
   function pending(){return (S.ver||0)-(S.sv||0)}
   function status(){
     var el=$('sync'),n=pending();
+    if(!CFG.save_url){el.className='status wait';el.textContent='Practice game: your plays stay on this phone and are not sent anywhere.';return}
     if(msg){el.className='status bad';el.textContent=msg;return}
     if(n<=0){el.className='status';el.textContent='✓ Everything is saved to the website.';return}
     el.className='status wait';
@@ -314,6 +317,7 @@
   }
   function queueSync(){clearTimeout(timer);timer=setTimeout(sync,1500)}
   function sync(){
+    if(!CFG.save_url)return;                 // practice game: nothing is ever sent
     if(inflight||pending()<=0&&!S.force)return;
     if(!navigator.onLine){status();return}
     inflight=true;var sending=S.ver||0,T=totals(replay()),out={};
@@ -329,7 +333,13 @@
       })
       .catch(function(e){inflight=false;msg=(e&&e.message==='signin')?'Please sign in again (open your manager link). Your plays are safe on this device.':'';status()});
   }
-  $('saveNow').onclick=function(){S.force=true;msg='';sync()};
+  if($('seeResult'))$('seeResult').onclick=function(){
+    var T=totals(replay()),us=sum(st.us),opp=sum(st.opp);
+    var arr=T.map(function(o){return KEYS.map(function(k){return o[k]||0})});
+    var tok=btoa(JSON.stringify({p:arr,u:us,o:opp})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    location.href=CFG.result_url+tok;
+  };
+  if($('saveNow'))$('saveNow').onclick=function(){S.force=true;msg='';sync()};
   $('reset').onclick=function(){if(confirm('Start this game over? This clears the plays on this device (anything already saved on the website stays until you save again).')){S={v2:1,events:[],ver:(S.ver||0)+1,sv:S.sv||0};persist();msg='';toast='';mode={t:'idle'};render();queueSync()}};
   window.addEventListener('online',function(){msg='';sync()});window.addEventListener('offline',status);
   setInterval(function(){if(pending()>0)sync()},30000);
