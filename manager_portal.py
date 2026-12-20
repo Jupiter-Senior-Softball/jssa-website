@@ -20,6 +20,7 @@ them out within about a minute.
 
 import functools
 import hmac
+import re
 import secrets
 import threading
 import time
@@ -339,18 +340,64 @@ def practice_score():
     return resp
 
 
-@bp.route("/practice/result/<tok>")
-def practice_result_page(tok):
-    """What the real Team Stats page would show for the practice game just scored,
-    next to four make-believe teams. Reads the score from the address; stores nothing."""
+def _practice_result_ctx(tok):
     import demo_data
     base = _demo_base().rsplit("/demo", 1)[0] + "/practice/result/" + tok
     ctx = demo_data.practice_result_context(base, tok)
     if ctx is None:
-        return redirect(url_for("manager.practice_score"))
+        return None
     ctx["res_player"] = (url_for("manager.practice_result_player", tok=tok, i=int(list(ctx["links"].values())[0]))
                          if ctx["links"] else "")
     ctx["res_team"] = url_for("manager.practice_result_page", tok=tok)
+    ctx["tok"] = tok
+    return ctx
+
+
+@bp.route("/practice/result/<tok>")
+def practice_result_page(tok):
+    """What the real Team Stats page would show for the practice game just scored,
+    next to four make-believe teams. Reads the score from the address; stores nothing."""
+    ctx = _practice_result_ctx(tok)
+    if ctx is None:
+        return redirect(url_for("manager.practice_score"))
+    return _demo("manager/team_stats.html", ctx)
+
+
+_PRACTICE_EMAIL_PER_DAY = 6
+_practice_email_log = {}
+
+
+def _practice_email_allowed():
+    key = (_client_id(), time.strftime("%Y-%m-%d"))
+    for k in [k for k in _practice_email_log if k[1] != key[1]]:
+        _practice_email_log.pop(k, None)
+    if _practice_email_log.get(key, 0) >= _PRACTICE_EMAIL_PER_DAY:
+        return False
+    _practice_email_log[key] = _practice_email_log.get(key, 0) + 1
+    return True
+
+
+@bp.route("/practice/result/<tok>/email", methods=["POST"])
+def practice_result_email(tok):
+    """"Email me this summary" on a scored practice game -- sends the visitor
+    their own copy of the team and player stats, through the same sender as
+    every other league email. Nothing here is saved anywhere."""
+    import demo_data
+    ctx = _practice_result_ctx(tok)
+    if ctx is None:
+        return redirect(url_for("manager.practice_score"))
+    addr = (request.form.get("email") or "").strip()
+    if not re.match(r"^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$", addr):
+        ctx["email_ok"] = False
+        ctx["email_msg"] = "Please enter a valid email address, like name@example.com."
+    elif not _practice_email_allowed():
+        ctx["email_ok"] = False
+        ctx["email_msg"] = "That's enough practice emails from here for today. Please try again tomorrow."
+    else:
+        subject, body = demo_data.practice_summary_message(ctx)
+        res = lineups.send_practice_summary(addr, subject, body)
+        ctx["email_ok"] = res["ok"]
+        ctx["email_msg"] = res["note"]
     return _demo("manager/team_stats.html", ctx)
 
 

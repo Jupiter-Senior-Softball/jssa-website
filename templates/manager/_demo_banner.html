@@ -11,7 +11,9 @@
   </div>
 </div>
 <script>
-document.addEventListener('submit',function(e){e.preventDefault();
+document.addEventListener('submit',function(e){
+  if(e.target && e.target.id === 'emailMeForm')return;     // this one really sends, to the address you type in
+  e.preventDefault();
   alert('This is only practice, so nothing was saved or sent. On your real page, this button would do it for your own team.')},true);
 </script>
 {% else %}

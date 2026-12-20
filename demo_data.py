@@ -268,6 +268,28 @@ def practice_result_context(base, tok):
     return ctx
 
 
+def practice_summary_message(ctx):
+    """(subject, body) for the "email yourself this summary" button on a
+    scored practice game's result page -- a plain-text copy of the team and
+    player lines, for the manager's own inbox."""
+    team = ctx["ent"]["team"]
+    opp = practice_game()["opponent"]
+    us, them = ctx.get("final_us", 0), ctx.get("final_opp", 0)
+    date = practice_game()["date"]
+    subject = "Practice game stats: %s %d\u2013%d %s" % (team, us, them, opp)
+    lines = ["%s vs. %s \u2014 %s" % (team, opp, date),
+             "Final score: %s %d, %s %d" % (team, us, opp, them), "",
+             "PLAYER STATS (AB-R-H-2B-3B-HR-RBI-BB, AVG)"]
+    for r in ctx["rows"]:
+        lines.append("%-22s %d-%d-%d-%d-%d-%d-%d-%d  %s" % (
+            r["name"], r["ab"], r["r"], r["h"], r["b2"], r["b3"], r["hr"], r["rbi"], r["bb"], r["avg"]))
+    t = ctx["total"]
+    lines += ["", "%-22s %d-%d-%d-%d-%d-%d-%d-%d" % (
+        "TEAM TOTAL", t["ab"], t["r"], t["h"], t["b2"], t["b3"], t["hr"], t["rbi"], t["bb"]),
+        "", "This is from the Practice Area -- a sandbox game. Nothing here counts toward the real season."]
+    return subject, "\n".join(lines)
+
+
 def practice_player_context(tok, i):
     data = practice_decode(tok)
     if data is None:

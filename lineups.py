@@ -1719,3 +1719,21 @@ def send_player_links(division, team, roster_names, base_url, manager):
     if test_to:
         out["note"] = "Test mode is on, so every email went to the test address instead of the players."
     return out
+
+
+def send_practice_summary(to_addr, subject, body):
+    """Email one address (the visitor's own, for the Practice Area's "email me
+    this summary" button) through the same sender as every other league
+    email. Returns {'ok': bool, 'note': str}."""
+    st = sheets.cancellation_settings()
+    if not st.get("emails_enabled"):
+        return {"ok": False, "note": "Emails are switched off right now. Please ask Tom."}
+    if not st.get("sender_url"):
+        return {"ok": False, "note": "The league's email sender isn't set up yet. Please ask Tom."}
+    test_to = st.get("test_address", "") if st.get("test_mode") else ""
+    res = sheets._post_to_sender(st["sender_url"], subject, body, [to_addr], test_to)
+    if _count_sent(res):
+        if test_to:
+            return {"ok": True, "note": "Test mode is on, so it went to the test address instead of " + to_addr + "."}
+        return {"ok": True, "note": "Sent! Check " + to_addr + "."}
+    return {"ok": False, "note": res.get("error") or "Sorry, that couldn't be sent just now. Please try again in a moment."}
