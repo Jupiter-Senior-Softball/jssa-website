@@ -53,6 +53,18 @@
   .addsub p{margin:0 0 12px;color:var(--muted)}
   .addsub .line{display:flex;flex-wrap:wrap;gap:10px}
   .addsub select{flex:1 1 260px}
+  .pickwrap{position:relative;flex:1 1 260px}
+  .picklist{display:none;position:absolute;left:0;right:0;top:100%;z-index:20;margin-top:4px;
+    background:#fff;border:2px solid var(--blue);border-radius:10px;max-height:280px;overflow-y:auto;
+    box-shadow:0 8px 20px rgba(0,0,0,.15)}
+  .picklist.show{display:block}
+  .picklist button{display:block;width:100%;text-align:left;background:none;border:none;
+    border-bottom:1px solid var(--line);padding:13px 16px;font:inherit;font-size:1.05rem;
+    cursor:pointer;color:var(--ink);min-height:50px}
+  .picklist button:last-child{border-bottom:none}
+  .picklist button:hover,.picklist button:focus{background:var(--blue-tint)}
+  .picklist .pname{font-weight:700;color:var(--navy)}
+  .picklist .pteam{color:var(--muted);font-size:.9rem;margin-left:8px}
   .savebar{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
   .savebar .btn{min-height:56px;font-size:1.1rem}
   #subnote{color:#b3151b;font-weight:600;margin-top:10px}
@@ -122,17 +134,19 @@
   {% if is_custom %}
   <div class="addsub">
     <h3>Add a player</h3>
-    <p>Start typing a name — it'll search our current rosters by last name. Not on a roster? Just type their name in and use it anyway.</p>
+    <p>Start typing a name and pick them from the list — it searches our current rosters by first or last name. Not on a roster? Just type their name in and use it anyway.</p>
     <div class="line">
-      <input type="text" id="addname" list="rosterlist" placeholder="Player's name" maxlength="60" autocomplete="off"
-        style="flex:1 1 260px;font:inherit;font-size:1.05rem;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:10px">
-      <datalist id="rosterlist">
-        {% for p in roster_players %}<option value="{{ p.name }}">{{ p.name }} — {{ p.team }}</option>{% endfor %}
-      </datalist>
+      <div class="pickwrap">
+        <input type="text" id="addname" placeholder="Player's name" maxlength="60" autocomplete="off"
+          aria-autocomplete="list" aria-expanded="false" aria-controls="picklist"
+          style="width:100%;font:inherit;font-size:1.05rem;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:10px">
+        <div class="picklist" id="picklist" role="listbox"></div>
+      </div>
       <button type="button" class="btn btn-ghost" id="addplayer">+ Add player</button>
     </div>
     <div id="subnote" role="alert"></div>
   </div>
+  <script id="rosterdata" type="application/json">{{ roster_players | tojson }}</script>
   {% else %}
   <div class="addsub">
     <h3>Need a sub?</h3>
@@ -214,6 +228,43 @@
     });
     addBox.addEventListener('keydown', function(e){
       if(e.key === 'Enter'){ e.preventDefault(); addBtn.click(); }
+    });
+  }
+
+  // Roster player picker: a dropdown of suggestions under the "Add a player"
+  // box, filtered as you type. Works the same on every phone and browser
+  // (unlike the native <datalist> list, which some don't show at all).
+  var pickBox = document.getElementById('picklist'), rosterData = document.getElementById('rosterdata');
+  if(addBox && pickBox && rosterData){
+    var roster = [];
+    try { roster = JSON.parse(rosterData.textContent) || []; } catch(e){ roster = []; }
+    var escHtml = function(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+    var showMatches = function(q){
+      pickBox.innerHTML = '';
+      var ql = q.trim().toLowerCase();
+      if(!ql){ pickBox.classList.remove('show'); addBox.setAttribute('aria-expanded', 'false'); return; }
+      var matches = roster.filter(function(p){ return p.name.toLowerCase().indexOf(ql) !== -1; }).slice(0, 8);
+      if(!matches.length){ pickBox.classList.remove('show'); addBox.setAttribute('aria-expanded', 'false'); return; }
+      matches.forEach(function(p){
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'option');
+        b.innerHTML = '<span class="pname">' + escHtml(p.name) + '</span><span class="pteam">' + escHtml(p.team) + '</span>';
+        b.addEventListener('click', function(){
+          addBox.value = p.name;
+          pickBox.classList.remove('show');
+          addBox.setAttribute('aria-expanded', 'false');
+          addBox.focus();
+        });
+        pickBox.appendChild(b);
+      });
+      pickBox.classList.add('show');
+      addBox.setAttribute('aria-expanded', 'true');
+    };
+    addBox.addEventListener('input', function(){ showMatches(addBox.value); });
+    addBox.addEventListener('focus', function(){ if(addBox.value.trim()) showMatches(addBox.value); });
+    document.addEventListener('click', function(e){
+      if(!e.target.closest('.pickwrap')){ pickBox.classList.remove('show'); addBox.setAttribute('aria-expanded', 'false'); }
     });
   }
   renumber();
