@@ -312,11 +312,16 @@ def practice_lineup():
     game = demo_data.practice_game()
     ent = {"team": team_label, "division": demo_data.DIV, "name": "Practice"}
     team_in, opp_in = demo_data.practice_inputs()
+    try:
+        roster_players = lineups.all_roster_players() if lineups.configured() else []
+    except Exception:
+        roster_players = []     # the player picker is a nicety -- typing a name always still works
     return _demo("manager/lineup.html", dict(
         page_title="Practice: Set Lineup", ent=ent, game=game, rows=rows, is_custom=is_custom,
         positions=lineups.POSITIONS, pool=demo_data.practice_pool(), problems=[], warnings=[],
         has_saved=True, practice=True, back_url=url_for("manager.practice_home"),
-        form_action=url_for("manager.practice_lineup"), team_name=team_in, opp_name=opp_in))
+        form_action=url_for("manager.practice_lineup"), team_name=team_in, opp_name=opp_in,
+        roster_players=roster_players))
 
 
 @bp.route("/practice/score")

@@ -220,6 +220,24 @@ def team_roster(division, team):
     return []
 
 
+def all_roster_players():
+    """Every player on a current-season team roster, across all divisions, for
+    the Practice Area's "pick a player" box: [{name, team, division}], sorted
+    by last name then first. Anyone not on a roster (a pickup-game guest, say)
+    just gets typed in instead -- this only offers names already on file."""
+    out = []
+    rosters = sheets.league_season().get("rosters", {})
+    for div in ("RED", "WHITE", "BLUE"):
+        for t in rosters.get(div, []):
+            team = t.get("team", "")
+            for p in t.get("players", []):
+                name = (p.get("name") or "").strip()
+                if name:
+                    out.append({"name": name, "team": team, "division": div})
+    out.sort(key=lambda r: (r["name"].rsplit(" ", 1)[-1].lower(), r["name"].lower()))
+    return out
+
+
 def sub_pool(division, team):
     """Everyone on the OTHER teams of this division, grouped by team:
     [{team, players:[name,...]}]. Anyone already on this team is left out."""

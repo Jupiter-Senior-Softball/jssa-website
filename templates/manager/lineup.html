@@ -122,10 +122,13 @@
   {% if is_custom %}
   <div class="addsub">
     <h3>Add a player</h3>
-    <p>Type in each player on the field today, one at a time, then use the position menu and ▲ ▼ to set them up.</p>
+    <p>Start typing a name — it'll search our current rosters by last name. Not on a roster? Just type their name in and use it anyway.</p>
     <div class="line">
-      <input type="text" id="addname" placeholder="Player's name" maxlength="60"
+      <input type="text" id="addname" list="rosterlist" placeholder="Player's name" maxlength="60" autocomplete="off"
         style="flex:1 1 260px;font:inherit;font-size:1.05rem;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:10px">
+      <datalist id="rosterlist">
+        {% for p in roster_players %}<option value="{{ p.name }}">{{ p.name }} — {{ p.team }}</option>{% endfor %}
+      </datalist>
       <button type="button" class="btn btn-ghost" id="addplayer">+ Add player</button>
     </div>
     <div id="subnote" role="alert"></div>
