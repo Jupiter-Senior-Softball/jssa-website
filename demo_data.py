@@ -6,6 +6,8 @@ like. Nothing here touches the Google Sheets, and nothing a visitor taps is save
 All names are obviously fake; no real team or player appears.
 """
 
+from flask import session as _session
+
 import lineups
 
 DIV = "SAMPLE"
@@ -60,19 +62,20 @@ def table():
     return lineups.compute_team_table(recs, [TEAM] + [o[0] for o in _OTHERS], DIV, min_games=1)
 
 
-def team_context(base, rows=None, total=None, t=None, record=(1, 0, 0), link_ids=None):
+def team_context(base, rows=None, total=None, t=None, team=None, record=(1, 0, 0), link_ids=None):
     """Everything manager/team_stats.html needs, filled with sample data.
     With no arguments it is the fixed sample page; the practice result passes
-    its own players, table and record."""
+    its own players, table, record and team name."""
     if rows is None:
         rows, total = players()
     if t is None:
         t = table()
-    mine = next(x for x in t if x["team"] == TEAM)
+    team = team or TEAM
+    mine = next(x for x in t if x["team"] == team)
     names = [r["name"] for r in rows]
     link_ids = link_ids or {n.lower(): "demo-player" for n in names}
     return dict(
-        page_title="Team Stats", ent={"team": TEAM, "division": DIV, "name": "Sample Manager"},
+        page_title="Team Stats", ent={"team": team, "division": DIV, "name": "Sample Manager"},
         rows=rows, total=total, stats_ok=True, table=t, mine=mine, record=record,
         plink=[{"name": n, "has_email": n not in NO_EMAIL, "url": "%s/my-stats/%s" % (base, link_ids[n.lower()])} for n in names],
         send_msg=None, send_names="", send_n="", ranked=sum(1 for x in t if x["shown"]),
@@ -98,25 +101,64 @@ def shared_team_context():
 
 
 # ---------------------------------------------------------------------------
-# Practice mode (/manager/practice): a pretend game to set up and score
+# Practice mode (/manager/practice): a pretend game to set up and score.
+# A visitor can also type in their OWN team (e.g. today's actual pickup game)
+# instead of the fixed sample names below -- it's kept only in their own
+# browser's session, the same way the umpire sign-up page remembers which
+# waivers were opened. Nothing is ever written to a Google Sheet.
 # ---------------------------------------------------------------------------
 _POS = ["P", "C", "1B", "2B", "3B", "SS", "MF", "LF", "LCF", "RCF", "RF"]
 
 
+def _custom():
+    """The visitor's own typed-in roster for this browser session, or None if
+    they haven't set one up (in which case the fixed sample team is used)."""
+    try:
+        c = _session.get("practice_custom")
+    except RuntimeError:
+        return None     # called with no active web request (e.g. a test script)
+    return c if c and c.get("roster") else None
+
+
+def practice_inputs():
+    """(team, opp) exactly as the visitor typed them, or ('', '') if they
+    haven't set up their own team yet -- for pre-filling the setup form."""
+    c = _custom()
+    return (c.get("team", ""), c.get("opp", "")) if c else ("", "")
+
+
+def practice_team_name():
+    team, _ = practice_inputs()
+    return team or TEAM
+
+
 def practice_game():
+    _, opp = practice_inputs()
     return {"token": "practice", "dow": "Saturday", "date": "01/09/2027", "time": "9:00 AM",
-            "opponent": OPP, "is_home": True, "field": "Field 1"}
+            "opponent": opp or OPP, "is_home": True, "field": "Field 1"}
 
 
 def practice_rows():
-    """The pretend roster, in a starting batting order. Everyone is playing."""
+    """The visitor's own typed-in lineup if they've set one up; otherwise the
+    pretend roster, in a starting batting order. Everyone is playing."""
+    c = _custom()
+    if c:
+        return [dict(r) for r in c["roster"]]
     rows = []
     for i, p in enumerate(_PLAYERS):
         rows.append({"name": p[0], "pos": _POS[i] if i < len(_POS) else "", "status": "IN", "sub": False})
     return rows
 
 
+def practice_batters():
+    """Just the players marked as playing, in batting order -- the ones who
+    actually show up in the scorebook and the final stat lines."""
+    return [r for r in practice_rows() if r.get("status", "IN") == "IN"]
+
+
 def practice_pool():
+    if _custom():
+        return []     # a typed-in team has no separate "bench" to pull a sub from
     return [{"team": OPP, "players": ["Sally Slugger", "Hank Homer", "Gus Glove"]},
             {"team": "Example Eagles", "players": ["Ellie Example", "Ned Notreal"]}]
 
@@ -125,8 +167,9 @@ def practice_score_cfg():
     keys = [k for k, _ in lineups.STAT_FIELDS]
     return {"key": "jssa-practice-score", "save_url": "", "csrf": "", "keys": keys,
             "players": [{"name": r["name"], "pos": r["pos"], "sub": False, "base": {k: 0 for k in keys}}
-                        for r in practice_rows()],
-            "had_saved": False, "team": TEAM, "opp": OPP, "practice": True}
+                        for r in practice_batters()],
+            "had_saved": False, "team": practice_team_name(), "opp": practice_game()["opponent"],
+            "practice": True}
 
 
 # ---------------------------------------------------------------------------
@@ -158,7 +201,7 @@ def practice_decode(tok):
             return None
         d = json.loads(base64.urlsafe_b64decode(tok + "=" * (-len(tok) % 4)))
         arr = d["p"]
-        if not isinstance(arr, list) or len(arr) != len(practice_rows()):
+        if not isinstance(arr, list) or len(arr) != len(practice_batters()):
             return None
         clamp = lambda x: max(0, min(lineups.STAT_MAX, int(x)))
         out = []
@@ -173,9 +216,11 @@ def practice_decode(tok):
 
 def practice_result(arr):
     """(rows, total, table) from the scored game: players who batted, team line
-    and the division table with the four make-believe teams."""
+    and the division table with four make-believe teams for comparison."""
+    team = practice_team_name()
+    opp = practice_game()["opponent"]
     rows = []
-    for r, a in zip(practice_rows(), arr):
+    for r, a in zip(practice_batters(), arr):
         if a[0] or a[_KEYS.index("bb")]:              # batted at least once
             row = dict(zip(("name",) + _KEYS, [r["name"]] + a), g=1)
             row["avg"] = lineups._avg(row["h"], row["ab"])
@@ -183,12 +228,12 @@ def practice_result(arr):
     rows.sort(key=lambda x: (-(x["h"] / x["ab"] if x["ab"] else -1), -x["ab"], x["name"]))
     total = dict({k: sum(x[k] for x in rows) for k in _KEYS}, name="Team", g=1)
     total["avg"] = lineups._avg(total["h"], total["ab"])
-    recs = [dict(game="practice", name="team", date=DATE, opponent=OPP, team=TEAM, division=DIV,
+    recs = [dict(game="practice", name="team", date=DATE, opponent=opp, team=team, division=DIV,
                  ab=total["ab"], h=total["h"], r=total["r"], b2=0, b3=0, hr=total["hr"], rbi=0, bb=0)]
     for t, g, ab, h, hr, r in _PRACTICE_OTHERS:
         recs.append(dict(game="practice", name="team", date=DATE, opponent="", team=t, division=DIV,
                          ab=ab, h=h, r=r, b2=0, b3=0, hr=hr, rbi=0, bb=0))
-    tbl = lineups.compute_team_table(recs, [TEAM] + [o[0] for o in _PRACTICE_OTHERS], DIV, min_games=1)
+    tbl = lineups.compute_team_table(recs, [team] + [o[0] for o in _PRACTICE_OTHERS], DIV, min_games=1)
     return rows, total, tbl
 
 
@@ -200,9 +245,10 @@ def practice_result_context(base, tok):
     rows, total, tbl = practice_result(arr)
     if not total["ab"]:
         return None
-    ids = {r["name"].lower(): str([x["name"] for x in practice_rows()].index(r["name"])) for r in rows}
+    batters = practice_batters()
+    ids = {r["name"].lower(): str([x["name"] for x in batters].index(r["name"])) for r in rows}
     rec = (1, 0, 0) if us > opp else ((0, 1, 0) if us < opp else (0, 0, 1))
-    ctx = team_context(base, rows=rows, total=total, t=tbl, record=rec, link_ids=ids)
+    ctx = team_context(base, rows=rows, total=total, t=tbl, team=practice_team_name(), record=rec, link_ids=ids)
     ctx.update(practice_result=True, final_us=us, final_opp=opp)
     return ctx
 
@@ -212,12 +258,12 @@ def practice_player_context(tok, i):
     if data is None:
         return None
     arr, us, opp = data
-    roster = practice_rows()
+    roster = practice_batters()
     if not 0 <= i < len(roster) or not (arr[i][0] or arr[i][_KEYS.index("bb")]):
         return None
     r = dict(zip(("name",) + _KEYS, [roster[i]["name"]] + arr[i]), g=1)
     r["avg"] = lineups._avg(r["h"], r["ab"])
-    game = dict(r, date=DATE, opponent=OPP)
+    game = dict(r, date=DATE, opponent=practice_game()["opponent"])
     total = dict({k: r[k] for k in _KEYS}, g=1, avg=r["avg"])
-    return dict(page_title=r["name"], owner={"name": r["name"], "team": TEAM, "division": DIV},
+    return dict(page_title=r["name"], owner={"name": r["name"], "team": practice_team_name(), "division": DIV},
                 total=total, games=[game], fields=lineups.STAT_FIELDS, demo=True, practice_result=True)

@@ -268,17 +268,31 @@ def practice_home():
 @bp.route("/practice/lineup", methods=["GET", "POST"])
 def practice_lineup():
     import demo_data
-    game = demo_data.practice_game()
-    ent = {"team": demo_data.TEAM, "division": demo_data.DIV, "name": "Practice"}
     if request.method == "POST":
-        # Build the printable sheet from what was typed in. Nothing is stored.
+        # The ORIGINAL practice sandbox (fixed sample names) stays exactly as
+        # stateless as before: nothing it submits is kept. Only the "set up
+        # today's game" flow (is_custom=1, see below) is remembered, and even
+        # then only in this visitor's own browser session -- never in a
+        # Google Sheet, and never seen by anyone else.
+        is_custom = request.form.get("is_custom") == "1"
         names = request.form.getlist("name")
         poss = request.form.getlist("pos")
         stats = request.form.getlist("status")
         rows = [{"name": n, "pos": (poss[i] if i < len(poss) else ""),
                  "status": (stats[i] if i < len(stats) else "IN"),
                  "sub": n in {x for t in demo_data.practice_pool() for x in t["players"]}}
-                for i, n in enumerate(names)]
+                for i, n in enumerate(names) if n.strip()]
+        team_name = request.form.get("team_name", "").strip()[:60]
+        opp_name = request.form.get("opp_name", "").strip()[:60]
+        if is_custom:
+            if rows:
+                session["practice_custom"] = {"team": team_name, "opp": opp_name, "roster": rows}
+                session.permanent = True
+            else:
+                session.pop("practice_custom", None)
+        game = demo_data.practice_game()
+        ent = {"team": team_name or demo_data.practice_team_name(),
+               "division": demo_data.DIV, "name": "Practice"}
         batters = [r for r in rows if r["status"] == "IN"]
         outs = [r for r in rows if r["status"] != "IN"]
         blanks = max(0, 12 - len(batters))
@@ -287,11 +301,22 @@ def practice_lineup():
             ent=ent, game=game, batters=batters, outs=outs, blanks=blanks, row_h=round(row_h, 3),
             innings=7, pos_label=dict(lineups.POSITIONS), practice=True,
             back_url=url_for("manager.practice_lineup")))
+    is_custom = bool(request.args.get("blank")) or bool(demo_data._custom())
+    if request.args.get("blank"):
+        session.pop("practice_custom", None)
+        rows = []
+        team_label = "Your team"
+    else:
+        rows = demo_data.practice_rows()
+        team_label = demo_data.practice_team_name()
+    game = demo_data.practice_game()
+    ent = {"team": team_label, "division": demo_data.DIV, "name": "Practice"}
+    team_in, opp_in = demo_data.practice_inputs()
     return _demo("manager/lineup.html", dict(
-        page_title="Practice: Set Lineup", ent=ent, game=game, rows=demo_data.practice_rows(),
+        page_title="Practice: Set Lineup", ent=ent, game=game, rows=rows, is_custom=is_custom,
         positions=lineups.POSITIONS, pool=demo_data.practice_pool(), problems=[], warnings=[],
         has_saved=True, practice=True, back_url=url_for("manager.practice_home"),
-        form_action=url_for("manager.practice_lineup")))
+        form_action=url_for("manager.practice_lineup"), team_name=team_in, opp_name=opp_in))
 
 
 @bp.route("/practice/score")
@@ -301,7 +326,8 @@ def practice_score():
     cfg = demo_data.practice_score_cfg()
     cfg["result_url"] = url_for("manager.practice_result_page", tok="TOKEN").replace("TOKEN", "")
     resp = _demo("manager/score.html", dict(
-        page_title="Practice: Score the Game", ent={"team": demo_data.TEAM, "division": demo_data.DIV},
+        page_title="Practice: Score the Game",
+        ent={"team": demo_data.practice_team_name(), "division": demo_data.DIV},
         game=game, cfg=cfg, sw_url=url_for("manager.score_sw"),
         back_url=url_for("manager.practice_home"), practice=True))
     resp.headers["Cache-Control"] = "no-store"

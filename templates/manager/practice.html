@@ -19,6 +19,10 @@
   <p>Choose who's playing, pick positions, put the batting order in order, even add a sub. When you tap <strong>Save lineup</strong> you'll see the score sheet you can print.</p>
   <a class="btn btn-navy" href="{{ url_for('manager.practice_lineup') }}">Practice setting a lineup</a></div>
 
+<div class="card"><h2>Playing in a pickup game? Try it with your own team</h2>
+  <p>Type in the real players on the field today — your team's name and theirs, one player at a time — then pretend you're the manager: set the lineup and keep score as the game goes, just like you would for a real game. It's remembered only on this phone or computer, for as long as you keep this browser open; nothing is ever saved to the league.</p>
+  <a class="btn btn-navy" href="{{ url_for('manager.practice_lineup', blank=1) }}">Set up today's game</a></div>
+
 <div class="card"><h2>2. Score a game on your phone</h2>
   <p>The live scorebook. Tap a result for each batter (single, walk, strikeout&hellip;) and it counts the outs, moves the runners and adds up everyone's numbers. <strong>Try handing the phone to a teammate</strong> in the middle of a game, which is exactly how it works at the field. Made a mess? <strong>Start this game over</strong> is at the bottom. When you're done, tap <strong>See what this game produced</strong> to see the team stats and player page your game would create, next to four pretend teams in your division.</p>
   <a class="btn btn-navy" href="{{ url_for('manager.practice_score') }}">Practice scoring a game</a></div>

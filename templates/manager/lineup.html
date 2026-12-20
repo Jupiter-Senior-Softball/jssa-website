@@ -19,7 +19,7 @@
       <button type="button" class="up" aria-label="Move {{ r.name }} up">▲</button>
       <button type="button" class="dn" aria-label="Move {{ r.name }} down">▼</button>
     </span>
-    {% if r.sub %}<button type="button" class="rm">Remove</button>{% endif %}
+    {% if r.sub or is_custom %}<button type="button" class="rm">Remove</button>{% endif %}
   </li>
 {% endmacro %}
 <style>
@@ -81,6 +81,19 @@
   </style>
 
 {% if practice %}{% include "manager/_practice_banner.html" %}{% endif %}
+{% if is_custom %}
+<div class="addsub" style="margin-bottom:22px">
+  <h3>Today's teams</h3>
+  <p>Give your team a name (and the team you're facing), or leave these blank.</p>
+  <div class="line">
+    <input type="text" name="team_name" form="lineupform" value="{{ team_name }}" placeholder="Your team's name" maxlength="60"
+      style="flex:1 1 220px;font:inherit;font-size:1.05rem;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:10px">
+    <input type="text" name="opp_name" form="lineupform" value="{{ opp_name }}" placeholder="Opponent's name" maxlength="60"
+      style="flex:1 1 220px;font:inherit;font-size:1.05rem;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:10px">
+  </div>
+  {% if rows %}<p style="margin:14px 0 0"><a href="{{ url_for('manager.practice_lineup', blank=1) }}">Clear this and start a blank team</a></p>{% endif %}
+</div>
+{% endif %}
 {% if problems %}<div class="msg bad" role="alert">Please fix this before saving:<ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
 {% if warnings %}<div class="msg warn" role="status">Heads up:<ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
 {% if opp_lineup %}
@@ -96,15 +109,28 @@
 <p class="oppwait">&#127919; {{ game.opponent }} hasn't saved their lineup yet — it'll show up here once they do.</p>
 {% endif %}
 
-<p class="howto"><strong>1.</strong> Mark who's playing. <strong>2.</strong> Pick each position. <strong>3.</strong> Use the ▲ ▼ buttons to set the batting order. <strong>4.</strong> Save.
-{% if not has_saved %}<br>We started you from your last saved lineup, so you may only need a few changes.{% endif %}</p>
+<p class="howto">{% if is_custom %}<strong>1.</strong> Type in each player below. <strong>2.</strong> Pick each position. <strong>3.</strong> Use the ▲ ▼ buttons to set the batting order. <strong>4.</strong> Save.{% else %}<strong>1.</strong> Mark who's playing. <strong>2.</strong> Pick each position. <strong>3.</strong> Use the ▲ ▼ buttons to set the batting order. <strong>4.</strong> Save.
+{% if not has_saved %}<br>We started you from your last saved lineup, so you may only need a few changes.{% endif %}{% endif %}</p>
 
 <form method="post" id="lineupform" action="{{ form_action|default(url_for('manager.lineup_page', token=game.token)) }}">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% if is_custom %}<input type="hidden" name="is_custom" value="1">{% endif %}
   <ol class="plist" id="plist">
     {% for r in rows %}{{ row(r) }}{% endfor %}
   </ol>
 
+  {% if is_custom %}
+  <div class="addsub">
+    <h3>Add a player</h3>
+    <p>Type in each player on the field today, one at a time, then use the position menu and ▲ ▼ to set them up.</p>
+    <div class="line">
+      <input type="text" id="addname" placeholder="Player's name" maxlength="60"
+        style="flex:1 1 260px;font:inherit;font-size:1.05rem;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:10px">
+      <button type="button" class="btn btn-ghost" id="addplayer">+ Add player</button>
+    </div>
+    <div id="subnote" role="alert"></div>
+  </div>
+  {% else %}
   <div class="addsub">
     <h3>Need a sub?</h3>
     <p>Pick a player from another team in your division and add them to tonight's lineup.</p>
@@ -121,6 +147,7 @@
     </div>
     <div id="subnote" role="alert"></div>
   </div>
+  {% endif %}
 
   <div class="savebar">
     <button class="btn btn-navy" type="submit">Save lineup</button>
@@ -129,6 +156,7 @@
 </form>
 
 <template id="subrow">{{ row({'name': '__NAME__', 'pos': '', 'status': 'IN', 'sub': True}) }}</template>
+<template id="blankrow">{{ row({'name': '__NAME__', 'pos': '', 'status': 'IN', 'sub': False}) }}</template>
 
 <script>
 (function(){
@@ -150,22 +178,41 @@
   });
   list.addEventListener('change', renumber);
 
-  var pick = document.getElementById('subpick'), note = document.getElementById('subnote');
-  document.getElementById('subadd').addEventListener('click', function(){
-    note.textContent = '';
-    var name = pick.value; if(!name){ note.textContent = 'Choose a player from the list first.'; return; }
-    var have = Array.prototype.some.call(list.querySelectorAll('input[name=name]'), function(i){ return i.value === name; });
+  function addRow(templateId, name, note){
+    var have = Array.prototype.some.call(list.querySelectorAll('input[name=name]'), function(i){ return i.value.toLowerCase() === name.toLowerCase(); });
     if(have){ note.textContent = name + ' is already in the lineup.'; return; }
     var safe = name.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    var html = document.getElementById('subrow').innerHTML.split('__NAME__').join(safe);
+    var html = document.getElementById(templateId).innerHTML.split('__NAME__').join(safe);
     var tmp = document.createElement('ol');
     tmp.innerHTML = html;
     var li = tmp.firstElementChild;
     list.appendChild(li);
-    pick.value = '';
     renumber();
     li.scrollIntoView({behavior:'smooth', block:'center'});
+  }
+
+  var pick = document.getElementById('subpick'), note = document.getElementById('subnote');
+  var subadd = document.getElementById('subadd');
+  if(subadd) subadd.addEventListener('click', function(){
+    note.textContent = '';
+    var name = pick.value; if(!name){ note.textContent = 'Choose a player from the list first.'; return; }
+    addRow('subrow', name, note);
+    pick.value = '';
   });
+
+  var addBox = document.getElementById('addname'), addBtn = document.getElementById('addplayer');
+  if(addBtn){
+    addBtn.addEventListener('click', function(){
+      note.textContent = '';
+      var name = addBox.value.trim(); if(!name){ note.textContent = 'Type a name first.'; return; }
+      addRow('blankrow', name, note);
+      addBox.value = '';
+      addBox.focus();
+    });
+    addBox.addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); addBtn.click(); }
+    });
+  }
   renumber();
 })();
 </script>
