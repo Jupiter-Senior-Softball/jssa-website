@@ -163,9 +163,24 @@ def practice_pool():
             {"team": "Example Eagles", "players": ["Ellie Example", "Ned Notreal"]}]
 
 
+def _scorebook_key():
+    """The browser-storage key the live scorebook saves its in-progress plays
+    under. The fixed sample game always uses the same one (so it behaves as
+    it always has). A visitor's own typed-in team gets a key based on exactly
+    who's in today's lineup, so setting up a NEW lineup always starts the
+    scorebook fresh at batter one -- instead of picking up half-finished plays
+    left over from an earlier practice game on the same phone."""
+    c = _custom()
+    if not c:
+        return "jssa-practice-score"
+    import hashlib
+    raw = "|".join([c.get("team", ""), c.get("opp", "")] + [p["name"] for p in c["roster"]])
+    return "jssa-practice-score-" + hashlib.sha1(raw.encode()).hexdigest()[:10]
+
+
 def practice_score_cfg():
     keys = [k for k, _ in lineups.STAT_FIELDS]
-    return {"key": "jssa-practice-score", "save_url": "", "csrf": "", "keys": keys,
+    return {"key": _scorebook_key(), "save_url": "", "csrf": "", "keys": keys,
             "players": [{"name": r["name"], "pos": r["pos"], "sub": False, "base": {k: 0 for k in keys}}
                         for r in practice_batters()],
             "had_saved": False, "team": practice_team_name(), "opp": practice_game()["opponent"],
