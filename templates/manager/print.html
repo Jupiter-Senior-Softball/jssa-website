@@ -43,9 +43,12 @@
 </style>
 </head>
 <body>
-<div class="bar">
-  <button type="button" onclick="window.print()">🖨 Print this score sheet</button>
-  <a href="{{ back_url|default(url_for('manager.team_home')) }}">← Back</a>
+<div class="bar" style="flex-direction:column;gap:6px">
+  <div style="display:flex;gap:12px;align-items:center;justify-content:center">
+    <button type="button" onclick="window.print()">🖨 Print this score sheet</button>
+    <a href="{{ back_url|default(url_for('manager.team_home')) }}">← Back</a>
+  </div>
+  <div style="font-size:13px;color:#cdd6e8">If tapping that button doesn't do anything, use your phone or browser's own Print option instead (for example, on an iPhone: tap the Share icon, then Print; to save it as a PDF there, pinch outward on the preview, then tap the Share icon again and choose Save to Files).</div>
 </div>
 {% if practice %}<div style="max-width:8in;margin:0 auto">{% include "manager/_practice_banner.html" %}</div>{% endif %}
 
