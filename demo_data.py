@@ -6,7 +6,7 @@ like. Nothing here touches the Google Sheets, and nothing a visitor taps is save
 All names are obviously fake; no real team or player appears.
 """
 
-from flask import session as _session
+from flask import request as _request
 
 import lineups
 
@@ -103,21 +103,61 @@ def shared_team_context():
 # ---------------------------------------------------------------------------
 # Practice mode (/manager/practice): a pretend game to set up and score.
 # A visitor can also type in their OWN team (e.g. today's actual pickup game)
-# instead of the fixed sample names below -- it's kept only in their own
-# browser's session, the same way the umpire sign-up page remembers which
-# waivers were opened. Nothing is ever written to a Google Sheet.
+# instead of the fixed sample names below. That team travels in the page's own
+# address (a "g=" token, the same trick already used for a scored game's
+# numbers) rather than being remembered behind the scenes -- a phone's Home
+# Screen icon, Safari itself, and Private Browsing each keep their own
+# separate memory, so anything saved "behind the scenes" can look like it
+# vanished when opened a different way. A plain link doesn't have that
+# problem: the same link always shows the same team, however it's opened.
+# Nothing is ever written to a Google Sheet.
 # ---------------------------------------------------------------------------
 _POS = ["P", "C", "1B", "2B", "3B", "SS", "MF", "LF", "LCF", "RCF", "RF"]
+_CUSTOM_ROSTER_MAX = 40
+
+
+def encode_custom(team, opp, roster):
+    """A compact token for one typed-in team: its name, the opponent's, and
+    its roster (name, position, playing or not). Goes in the page address as
+    ?g=<token>, so the exact same link always reproduces the same team."""
+    import base64, json
+    packed = [[p["name"], p.get("pos", ""), "OUT" if p.get("status") == "OUT" else "IN"]
+              for p in roster if (p.get("name") or "").strip()][:_CUSTOM_ROSTER_MAX]
+    raw = json.dumps({"t": team, "o": opp, "r": packed}, separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _decode_custom(tok):
+    import base64, json
+    try:
+        if not tok or len(tok) > 6000:
+            return None
+        d = json.loads(base64.urlsafe_b64decode(tok + "=" * (-len(tok) % 4)))
+        roster = []
+        for item in (d.get("r") or [])[:_CUSTOM_ROSTER_MAX]:
+            if not isinstance(item, list) or not item:
+                continue
+            name = str(item[0])[:60].strip()
+            if not name:
+                continue
+            pos = str(item[1])[:10] if len(item) > 1 else ""
+            status = "OUT" if (len(item) > 2 and item[2] == "OUT") else "IN"
+            roster.append({"name": name, "pos": pos, "status": status, "sub": False})
+        if not roster:
+            return None
+        return {"team": str(d.get("t") or "")[:60], "opp": str(d.get("o") or "")[:60], "roster": roster}
+    except Exception:
+        return None
 
 
 def _custom():
-    """The visitor's own typed-in roster for this browser session, or None if
-    they haven't set one up (in which case the fixed sample team is used)."""
+    """The visitor's own typed-in roster, read from this request's ?g= token,
+    or None if there isn't one (in which case the fixed sample team is used)."""
     try:
-        c = _session.get("practice_custom")
+        tok = _request.args.get("g", "")
     except RuntimeError:
         return None     # called with no active web request (e.g. a test script)
-    return c if c and c.get("roster") else None
+    return _decode_custom(tok) if tok else None
 
 
 def practice_inputs():

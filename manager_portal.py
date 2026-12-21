@@ -233,6 +233,11 @@ def _demo_base():
             + "://" + request.host + "/manager/demo")
 
 
+def _abs_url(endpoint, **kw):
+    proto = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
+    return proto + "://" + request.host + url_for(endpoint, **kw)
+
+
 def _demo(template, ctx):
     resp = make_response(render_template(template, **ctx))
     resp.headers["X-Robots-Tag"] = "noindex, nofollow"
@@ -266,15 +271,28 @@ def practice_home():
     return _demo("manager/practice.html", {"page_title": "Practice Area"})
 
 
+def _g():
+    return request.args.get("g", "")
+
+
+def _gkw():
+    g = _g()
+    return {"g": g} if g else {}
+
+
 @bp.route("/practice/lineup", methods=["GET", "POST"])
 def practice_lineup():
     import demo_data
     if request.method == "POST":
         # The ORIGINAL practice sandbox (fixed sample names) stays exactly as
-        # stateless as before: nothing it submits is kept. Only the "set up
-        # today's game" flow (is_custom=1, see below) is remembered, and even
-        # then only in this visitor's own browser session -- never in a
-        # Google Sheet, and never seen by anyone else.
+        # stateless as before: nothing it submits is kept. "Set up today's
+        # game" (is_custom=1) instead packs the typed-in team right into the
+        # NEXT page's own address, so that one link always shows the same
+        # team -- a phone's Home Screen icon, Safari itself, and Private
+        # Browsing each keep their own separate "memory" and don't share it
+        # with one another, so anything remembered behind the scenes can
+        # look like it vanished when opened a different way. A plain link
+        # doesn't have that problem.
         is_custom = request.form.get("is_custom") == "1"
         names = request.form.getlist("name")
         poss = request.form.getlist("pos")
@@ -286,11 +304,10 @@ def practice_lineup():
         team_name = request.form.get("team_name", "").strip()[:60]
         opp_name = request.form.get("opp_name", "").strip()[:60]
         if is_custom:
-            if rows:
-                session["practice_custom"] = {"team": team_name, "opp": opp_name, "roster": rows}
-                session.permanent = True
-            else:
-                session.pop("practice_custom", None)
+            if not rows:
+                return redirect(url_for("manager.practice_lineup", blank=1))
+            tok = demo_data.encode_custom(team_name, opp_name, rows)
+            return redirect(url_for("manager.practice_print", g=tok))
         game = demo_data.practice_game()
         ent = {"team": team_name or demo_data.practice_team_name(),
                "division": demo_data.DIV, "name": "Practice"}
@@ -304,15 +321,15 @@ def practice_lineup():
             back_url=url_for("manager.practice_lineup")))
     is_custom = bool(request.args.get("blank")) or bool(demo_data._custom())
     if request.args.get("blank"):
-        session.pop("practice_custom", None)
         rows = []
         team_label = "Your team"
+        team_in, opp_in = "", ""
     else:
         rows = demo_data.practice_rows()
         team_label = demo_data.practice_team_name()
+        team_in, opp_in = demo_data.practice_inputs()
     game = demo_data.practice_game()
     ent = {"team": team_label, "division": demo_data.DIV, "name": "Practice"}
-    team_in, opp_in = demo_data.practice_inputs()
     try:
         roster_players = lineups.all_roster_players() if lineups.configured() else []
     except Exception:
@@ -321,8 +338,32 @@ def practice_lineup():
         page_title="Practice: Set Lineup", ent=ent, game=game, rows=rows, is_custom=is_custom,
         positions=lineups.POSITIONS, pool=demo_data.practice_pool(), problems=[], warnings=[],
         has_saved=True, practice=True, back_url=url_for("manager.practice_home"),
-        form_action=url_for("manager.practice_lineup"), team_name=team_in, opp_name=opp_in,
-        roster_players=roster_players))
+        form_action=url_for("manager.practice_lineup"), team_name=team_in,
+        opp_name=opp_in, roster_players=roster_players))
+
+
+@bp.route("/practice/print")
+def practice_print():
+    """The printable score sheet for a "set up today's game" lineup, reached
+    straight from its own bookmarked or Home-Screen-saved link (?g=...) --
+    not just right after tapping Save. Falls back to the setup form if that
+    link is missing or broken."""
+    import demo_data
+    if not demo_data._custom():
+        return redirect(url_for("manager.practice_lineup", blank=1))
+    rows = demo_data.practice_rows()
+    game = demo_data.practice_game()
+    ent = {"team": demo_data.practice_team_name(), "division": demo_data.DIV, "name": "Practice"}
+    batters = [r for r in rows if r["status"] == "IN"]
+    outs = [r for r in rows if r["status"] != "IN"]
+    blanks = max(0, 12 - len(batters))
+    row_h = max(0.30, min(0.44, 5.0 / max(len(batters) + blanks, 1)))
+    return _demo("manager/print.html", dict(
+        ent=ent, game=game, batters=batters, outs=outs, blanks=blanks, row_h=round(row_h, 3),
+        innings=7, pos_label=dict(lineups.POSITIONS), practice=True,
+        back_url=url_for("manager.practice_lineup", **_gkw()),
+        score_url=url_for("manager.practice_score", **_gkw()),
+        share_link=_abs_url("manager.practice_print", **_gkw())))
 
 
 @bp.route("/practice/score")
@@ -330,7 +371,7 @@ def practice_score():
     import demo_data
     game = demo_data.practice_game()
     cfg = demo_data.practice_score_cfg()
-    cfg["result_url"] = url_for("manager.practice_result_page", tok="TOKEN").replace("TOKEN", "")
+    cfg["result_url"] = url_for("manager.practice_result_page", tok="TOKEN", **_gkw()).replace("TOKEN", "")
     resp = _demo("manager/score.html", dict(
         page_title="Practice: Score the Game",
         ent={"team": demo_data.practice_team_name(), "division": demo_data.DIV},
@@ -342,14 +383,17 @@ def practice_score():
 
 def _practice_result_ctx(tok):
     import demo_data
-    base = _demo_base().rsplit("/demo", 1)[0] + "/practice/result/" + tok
+    g = _g()
+    suffix = ("?g=" + g) if g else ""
+    base = _demo_base().rsplit("/demo", 1)[0] + "/practice/result/" + tok + suffix
     ctx = demo_data.practice_result_context(base, tok)
     if ctx is None:
         return None
-    ctx["res_player"] = (url_for("manager.practice_result_player", tok=tok, i=int(list(ctx["links"].values())[0]))
+    ctx["res_player"] = (url_for("manager.practice_result_player", tok=tok, i=int(list(ctx["links"].values())[0]), **_gkw())
                          if ctx["links"] else "")
-    ctx["res_team"] = url_for("manager.practice_result_page", tok=tok)
+    ctx["res_team"] = url_for("manager.practice_result_page", tok=tok, **_gkw())
     ctx["tok"] = tok
+    ctx["g"] = g
     return ctx
 
 
@@ -359,7 +403,7 @@ def practice_result_page(tok):
     next to four make-believe teams. Reads the score from the address; stores nothing."""
     ctx = _practice_result_ctx(tok)
     if ctx is None:
-        return redirect(url_for("manager.practice_score"))
+        return redirect(url_for("manager.practice_score", **_gkw()))
     return _demo("manager/team_stats.html", ctx)
 
 
@@ -385,7 +429,7 @@ def practice_result_email(tok):
     import demo_data
     ctx = _practice_result_ctx(tok)
     if ctx is None:
-        return redirect(url_for("manager.practice_score"))
+        return redirect(url_for("manager.practice_score", **_gkw()))
     addr = (request.form.get("email") or "").strip()
     if not re.match(r"^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$", addr):
         ctx["email_ok"] = False
@@ -406,9 +450,9 @@ def practice_result_player(tok, i):
     import demo_data
     ctx = demo_data.practice_player_context(tok, i)
     if ctx is None:
-        return redirect(url_for("manager.practice_score"))
-    ctx["res_team"] = url_for("manager.practice_result_page", tok=tok)
-    ctx["res_player"] = url_for("manager.practice_result_player", tok=tok, i=i)
+        return redirect(url_for("manager.practice_score", **_gkw()))
+    ctx["res_team"] = url_for("manager.practice_result_page", tok=tok, **_gkw())
+    ctx["res_player"] = url_for("manager.practice_result_player", tok=tok, i=i, **_gkw())
     return _demo("player/stats.html", ctx)
 
 

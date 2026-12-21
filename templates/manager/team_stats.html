@@ -59,7 +59,7 @@
   <h2>📧 Email yourself this summary</h2>
   <p>Get a copy of the team and player stats from this practice game sent to your own inbox — handy to keep, or forward to anyone you'd like to share it with.</p>
   {% if email_msg %}<div class="msg {{ 'good' if email_ok else 'bad' }}" role="status">{{ email_msg }}</div>{% endif %}
-  <form method="post" id="emailMeForm" action="{{ url_for('manager.practice_result_email', tok=tok) }}" style="display:flex;flex-wrap:wrap;gap:10px">
+  <form method="post" id="emailMeForm" action="{{ url_for('manager.practice_result_email', tok=tok, g=g) if g else url_for('manager.practice_result_email', tok=tok) }}" style="display:flex;flex-wrap:wrap;gap:10px">
     <input type="email" name="email" placeholder="you@example.com" required maxlength="120"
       style="flex:1 1 260px;min-width:0;min-height:50px;font:inherit;font-size:1.05rem;padding:0 14px;border:2px solid var(--line);border-radius:10px">
     <button class="btn btn-navy" type="submit" style="min-height:50px;font-size:1.05rem">Email me this summary</button>
