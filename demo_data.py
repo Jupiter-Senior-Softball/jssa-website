@@ -168,14 +168,22 @@ def practice_inputs():
 
 
 def practice_team_name():
-    team, _ = practice_inputs()
-    return team or TEAM
+    """The visitor's own team name -- "Your Team" if they left it blank on a
+    real custom game, or the fixed sample name only when there's no custom
+    game at all. A blank custom game must NOT fall back to the sample name:
+    it would look exactly like the demo and hide that a real roster (their
+    own typed-in players) is sitting right there."""
+    c = _custom()
+    if c is None:
+        return TEAM
+    return c.get("team") or "Your Team"
 
 
 def practice_game():
-    _, opp = practice_inputs()
+    c = _custom()
+    opp = (c.get("opp") or "Their Team") if c is not None else OPP
     return {"token": "practice", "dow": "Saturday", "date": "01/09/2027", "time": "9:00 AM",
-            "opponent": opp or OPP, "is_home": True, "field": "Field 1"}
+            "opponent": opp, "is_home": True, "field": "Field 1"}
 
 
 def practice_rows():
