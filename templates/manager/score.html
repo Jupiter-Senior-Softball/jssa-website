@@ -337,7 +337,7 @@
     var T=totals(replay()),us=sum(st.us),opp=sum(st.opp);
     var arr=T.map(function(o){return KEYS.map(function(k){return o[k]||0})});
     var tok=btoa(JSON.stringify({p:arr,u:us,o:opp})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-    location.href=CFG.result_url+tok;
+    location.href=CFG.result_url+tok+(CFG.g_suffix||'');
   };
   if($('saveNow'))$('saveNow').onclick=function(){S.force=true;msg='';sync()};
   $('reset').onclick=function(){if(confirm('Start this game over? This clears the plays on this device (anything already saved on the website stays until you save again).')){S={v2:1,events:[],ver:(S.ver||0)+1,sv:S.sv||0};persist();msg='';toast='';mode={t:'idle'};render();queueSync()}};

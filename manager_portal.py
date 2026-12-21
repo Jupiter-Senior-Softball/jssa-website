@@ -371,7 +371,13 @@ def practice_score():
     import demo_data
     game = demo_data.practice_game()
     cfg = demo_data.practice_score_cfg()
-    cfg["result_url"] = url_for("manager.practice_result_page", tok="TOKEN", **_gkw()).replace("TOKEN", "")
+    # The page builds the final address as result_url + <score token> + g_suffix --
+    # the score token has to land in the middle (it's part of the path, the g
+    # token is part of the query string), not just appended to the end of
+    # whatever this string already contains.
+    cfg["result_url"] = url_for("manager.practice_result_page", tok="TOKEN").replace("TOKEN", "")
+    g = _g()
+    cfg["g_suffix"] = ("?g=" + g) if g else ""
     resp = _demo("manager/score.html", dict(
         page_title="Practice: Score the Game",
         ent={"team": demo_data.practice_team_name(), "division": demo_data.DIV},
