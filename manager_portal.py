@@ -363,7 +363,27 @@ def practice_print():
         innings=9, pos_label=dict(lineups.POSITIONS), practice=True,
         back_url=url_for("manager.practice_lineup", **_gkw()),
         score_url=url_for("manager.practice_score", **_gkw()),
+        card_url=url_for("manager.practice_lineup_card", **_gkw()),
         share_link=_abs_url("manager.practice_print", **_gkw())))
+
+
+@bp.route("/practice/lineup-card")
+def practice_lineup_card():
+    """Just the batting order and positions, one page, portrait -- meant to be
+    printed and posted at the field when the scoring itself happens on a
+    phone or tablet instead of on paper."""
+    import demo_data
+    if not demo_data._custom():
+        return redirect(url_for("manager.practice_lineup", blank=1))
+    rows = demo_data.practice_rows()
+    game = demo_data.practice_game()
+    ent = {"team": demo_data.practice_team_name(), "division": demo_data.DIV, "name": "Practice"}
+    batters = [r for r in rows if r["status"] == "IN"]
+    outs = [r for r in rows if r["status"] != "IN"]
+    return _demo("manager/lineup_card.html", dict(
+        ent=ent, game=game, batters=batters, outs=outs, practice=True,
+        back_url=url_for("manager.practice_lineup", **_gkw()),
+        print_url=url_for("manager.practice_print", **_gkw())))
 
 
 @bp.route("/practice/score")
@@ -572,7 +592,27 @@ def print_sheet(ent, token):
     return render_template("manager/print.html", ent=ent, game=game,
                            batters=batters, outs=outs, blanks=blanks,
                            row_h=round(row_h, 3), innings=9,
-                           pos_label=label)
+                           pos_label=label,
+                           card_url=url_for("manager.lineup_card", token=token))
+
+
+@bp.route("/game/<token>/lineup-card")
+@manager_required
+def lineup_card(ent, token):
+    """Just the batting order and positions, one page, portrait -- meant to be
+    printed and posted at the field when the scoring itself happens on a
+    phone or tablet instead of on paper."""
+    div, team = ent["division"], ent["team"]
+    game = _game_or_404(ent, token)
+    saved = lineups.saved_lineup(div, team, game)
+    if not saved:
+        return redirect(url_for("manager.lineup_page", token=token))
+    batters = [r for r in saved if r["status"] == "IN"]
+    outs = [r for r in saved if r["status"] != "IN"]
+    return render_template("manager/lineup_card.html", ent=ent, game=game,
+                           batters=batters, outs=outs,
+                           back_url=url_for("manager.print_sheet", token=token),
+                           print_url=url_for("manager.print_sheet", token=token))
 
 
 def _stat_rows_for_form(batters, saved):

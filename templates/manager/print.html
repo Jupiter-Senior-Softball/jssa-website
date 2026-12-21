@@ -46,6 +46,7 @@
 <div class="bar" style="flex-direction:column;gap:6px">
   <div id="printBar" style="display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap">
     <button type="button" onclick="window.print()">🖨 Print this score sheet</button>
+    {% if card_url %}<a href="{{ card_url }}">📋 Just the lineup</a>{% endif %}
     {% if score_url %}<a href="{{ score_url }}">▶ Score this game</a>{% endif %}
     <a href="{{ back_url|default(url_for('manager.team_home')) }}">← Back</a>
   </div>

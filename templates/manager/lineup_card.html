@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ ent.team }} · Lineup · {{ game.date }}</title>
+<style>
+  @page{size:letter portrait;margin:.6in}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;background:#eef1f6}
+  .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;padding:14px;background:#16233f;color:#fff;font-size:18px}
+  .bar a,.bar button{font:inherit;font-weight:700;color:#16233f;background:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer;text-decoration:none}
+  .sheet{width:7.3in;margin:14px auto;background:#fff;padding:.3in;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+  h1{margin:0;font-size:32pt;letter-spacing:.01em}
+  .top{border-bottom:4px solid #16233f;padding-bottom:10px;margin-bottom:20px}
+  .lg{font-size:13pt;letter-spacing:.12em;text-transform:uppercase;color:#d8262b;font-weight:700}
+  .sub{font-size:15pt;margin-top:6px;line-height:1.4}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid #333;padding:12px 14px}
+  th{background:#e9edf5;font-size:13pt;text-align:left}
+  td.n{font-weight:800;font-size:19pt;text-align:center;width:.75in}
+  td.nm{font-weight:700;font-size:19pt}
+  td.nm i{font-weight:400;font-size:12pt;color:#555}
+  td.ps{font-weight:700;font-size:17pt;text-align:center;width:1.4in}
+  .out{margin-top:18px;font-size:13.5pt;color:#333}
+  @media print{
+    body{background:#fff}.bar{display:none}.noprint{display:none}
+    .sheet{box-shadow:none;margin:0;padding:0;width:auto}
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button type="button" onclick="window.print()">🖨 Print the lineup</button>
+  {% if print_url %}<a href="{{ print_url }}">Full score sheet</a>{% endif %}
+  <a href="{{ back_url }}">← Back</a>
+</div>
+{% if practice %}<div class="noprint" style="max-width:7in;margin:0 auto">{% include "manager/_practice_banner.html" %}</div>{% endif %}
+
+<div class="sheet">
+  <div class="top">
+    <div class="lg">Jupiter Senior Softball · {{ ent.division }} Division</div>
+    <h1>{{ ent.team }}</h1>
+    <div class="sub">
+      <strong>{{ "vs." if game.is_home else "at" }} {{ game.opponent }}</strong>{% if game.field %} &nbsp;· {{ game.field }}{% endif %}<br>
+      {{ game.dow }}{% if game.dow %}, {% endif %}{{ game.date }}{% if game.time %} · {{ game.time }}{% endif %}
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th style="width:.75in">#</th><th>Player</th><th style="width:1.4in">Pos</th></tr></thead>
+    <tbody>
+      {% for b in batters %}
+      <tr>
+        <td class="n">{{ loop.index }}</td>
+        <td class="nm">{{ b.name }}{% if b.sub %} <i>(sub)</i>{% endif %}</td>
+        <td class="ps">{{ b.pos }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if outs %}<div class="out"><strong>Not playing:</strong> {{ outs|map(attribute='name')|join(', ') }}</div>{% endif %}
+</div>
+</body>
+</html>
