@@ -367,6 +367,14 @@ def practice_print():
         share_link=_abs_url("manager.practice_print", **_gkw())))
 
 
+def _card_row_h(n):
+    """Each row's height on the one-page lineup card, scaled down for a
+    bigger roster so it always fits -- with real margin to spare, since
+    different printers and "save as PDF" paths don't all honor the page's
+    margins the same way."""
+    return round(max(0.24, min(0.42, 3.6 / max(n, 1))), 3)
+
+
 @bp.route("/practice/lineup-card")
 def practice_lineup_card():
     """Just the batting order and positions, one page, portrait -- meant to be
@@ -382,6 +390,7 @@ def practice_lineup_card():
     outs = [r for r in rows if r["status"] != "IN"]
     return _demo("manager/lineup_card.html", dict(
         ent=ent, game=game, batters=batters, outs=outs, practice=True,
+        row_h=_card_row_h(len(batters)),
         back_url=url_for("manager.practice_lineup", **_gkw()),
         print_url=url_for("manager.practice_print", **_gkw())))
 
@@ -610,7 +619,7 @@ def lineup_card(ent, token):
     batters = [r for r in saved if r["status"] == "IN"]
     outs = [r for r in saved if r["status"] != "IN"]
     return render_template("manager/lineup_card.html", ent=ent, game=game,
-                           batters=batters, outs=outs,
+                           batters=batters, outs=outs, row_h=_card_row_h(len(batters)),
                            back_url=url_for("manager.print_sheet", token=token),
                            print_url=url_for("manager.print_sheet", token=token))
 
