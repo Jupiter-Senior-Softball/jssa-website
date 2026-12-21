@@ -95,7 +95,7 @@
   <table>
     <colgroup>
       <col style="width:3%"><col style="width:17%"><col style="width:4.6%">
-      {% for i in range(innings) %}<col style="width:7.6%">{% endfor %}
+      {% for i in range(innings) %}<col style="width:{{ (52.2 / innings)|round(2) }}%">{% endfor %}
       {% for i in range(8) %}<col style="width:2.9%">{% endfor %}
     </colgroup>
     <thead>
@@ -126,7 +126,7 @@
   {% if outs %}<div class="out"><b>Not playing:</b> {{ outs|map(attribute='name')|join(', ') }}</div>{% endif %}
 
   <table class="linescore">
-    <colgroup><col style="width:17%">{% for i in range(innings) %}<col style="width:7.6%">{% endfor %}<col style="width:4.6%"><col style="width:4.6%"><col style="width:4.6%"></colgroup>
+    <colgroup><col style="width:17%">{% for i in range(innings) %}<col style="width:{{ (69.2 / innings)|round(2) }}%">{% endfor %}<col style="width:4.6%"><col style="width:4.6%"><col style="width:4.6%"></colgroup>
     <thead><tr><th>RUNS BY INNING</th>{% for i in range(1, innings + 1) %}<th>{{ i }}</th>{% endfor %}<th>R</th><th>H</th><th>E</th></tr></thead>
     <tbody>
       <tr><td class="t">{{ game.opponent if game.is_home else ent.team }}</td>{% for i in range(innings) %}<td></td>{% endfor %}<td></td><td></td><td></td></tr>

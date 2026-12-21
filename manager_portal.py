@@ -317,7 +317,7 @@ def practice_lineup():
         row_h = max(0.30, min(0.44, 5.0 / max(len(batters) + blanks, 1)))
         return _demo("manager/print.html", dict(
             ent=ent, game=game, batters=batters, outs=outs, blanks=blanks, row_h=round(row_h, 3),
-            innings=7, pos_label=dict(lineups.POSITIONS), practice=True,
+            innings=9, pos_label=dict(lineups.POSITIONS), practice=True,
             back_url=url_for("manager.practice_lineup")))
     is_custom = bool(request.args.get("blank")) or bool(demo_data._custom())
     if request.args.get("blank"):
@@ -360,7 +360,7 @@ def practice_print():
     row_h = max(0.30, min(0.44, 5.0 / max(len(batters) + blanks, 1)))
     return _demo("manager/print.html", dict(
         ent=ent, game=game, batters=batters, outs=outs, blanks=blanks, row_h=round(row_h, 3),
-        innings=7, pos_label=dict(lineups.POSITIONS), practice=True,
+        innings=9, pos_label=dict(lineups.POSITIONS), practice=True,
         back_url=url_for("manager.practice_lineup", **_gkw()),
         score_url=url_for("manager.practice_score", **_gkw()),
         share_link=_abs_url("manager.practice_print", **_gkw())))
@@ -571,7 +571,7 @@ def print_sheet(ent, token):
     row_h = max(0.30, min(0.44, 5.0 / max(rows_total, 1)))
     return render_template("manager/print.html", ent=ent, game=game,
                            batters=batters, outs=outs, blanks=blanks,
-                           row_h=round(row_h, 3), innings=7,
+                           row_h=round(row_h, 3), innings=9,
                            pos_label=label)
 
 
