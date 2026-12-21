@@ -314,7 +314,7 @@ def practice_lineup():
         batters = [r for r in rows if r["status"] == "IN"]
         outs = [r for r in rows if r["status"] != "IN"]
         blanks = max(0, 12 - len(batters))
-        row_h = max(0.30, min(0.44, 5.0 / max(len(batters) + blanks, 1)))
+        row_h = max(0.30, min(0.44, 4.8 / max(len(batters) + blanks, 1)))
         return _demo("manager/print.html", dict(
             ent=ent, game=game, batters=batters, outs=outs, blanks=blanks, row_h=round(row_h, 3),
             innings=9, pos_label=dict(lineups.POSITIONS), practice=True,
@@ -357,7 +357,7 @@ def practice_print():
     batters = [r for r in rows if r["status"] == "IN"]
     outs = [r for r in rows if r["status"] != "IN"]
     blanks = max(0, 12 - len(batters))
-    row_h = max(0.30, min(0.44, 5.0 / max(len(batters) + blanks, 1)))
+    row_h = max(0.30, min(0.44, 4.8 / max(len(batters) + blanks, 1)))
     return _demo("manager/print.html", dict(
         ent=ent, game=game, batters=batters, outs=outs, blanks=blanks, row_h=round(row_h, 3),
         innings=9, pos_label=dict(lineups.POSITIONS), practice=True,
@@ -568,7 +568,7 @@ def print_sheet(ent, token):
     # Always show at least 12 lines so a late arrival can be written in.
     blanks = max(0, 12 - len(batters))
     rows_total = len(batters) + blanks
-    row_h = max(0.30, min(0.44, 5.0 / max(rows_total, 1)))
+    row_h = max(0.30, min(0.44, 4.8 / max(rows_total, 1)))
     return render_template("manager/print.html", ent=ent, game=game,
                            batters=batters, outs=outs, blanks=blanks,
                            row_h=round(row_h, 3), innings=9,

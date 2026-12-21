@@ -12,15 +12,15 @@
   .bar a,.bar button{font:inherit;font-weight:700;color:#16233f;background:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer;text-decoration:none}
   .sheet{width:10.2in;margin:14px auto;background:#fff;padding:.25in;box-shadow:0 2px 14px rgba(0,0,0,.18)}
   h1{margin:0;font-size:22pt;letter-spacing:.01em}
-  .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #16233f;padding-bottom:6px;margin-bottom:8px}
-  .top .sub{font-size:11pt;text-align:right;line-height:1.35}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #16233f;padding-bottom:4px;margin-bottom:6px}
+  .top .sub{font-size:11pt;text-align:right;line-height:1.3}
   .top .lg{font-size:10pt;letter-spacing:.14em;text-transform:uppercase;color:#d8262b;font-weight:700}
-  .meta{display:flex;gap:26px;font-size:10.5pt;margin-bottom:8px}
+  .meta{display:flex;gap:26px;font-size:10.5pt;margin-bottom:6px}
   .meta span{flex:1;border-bottom:1px solid #111;padding-bottom:1px;white-space:nowrap}
   .meta b{font-weight:700}
   table{border-collapse:collapse;width:100%;table-layout:fixed}
   th,td{border:1px solid #333;text-align:center;padding:0}
-  th{background:#e9edf5;font-size:8.5pt;height:.26in;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  th{background:#e9edf5;font-size:8.5pt;height:.24in;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   td.nm{text-align:left;padding:0 5px;font-weight:700;font-size:11.5pt;overflow:hidden;white-space:nowrap;text-overflow:clip}
   td.nm i{font-weight:400;font-size:8pt;color:#555}
   td.n{font-weight:700;font-size:11pt}
@@ -28,16 +28,16 @@
   tr.b td{height:{{ row_h }}in}
   td.inn{position:relative}
   td.inn svg{position:absolute;inset:0;width:100%;height:100%}
-  .linescore{margin-top:10px}
-  .linescore td,.linescore th{height:.3in;font-size:10.5pt}
+  .linescore{margin-top:7px}
+  .linescore td,.linescore th{height:.26in;font-size:10.5pt}
   .linescore td.t{text-align:left;padding:0 6px;font-weight:700}
-  .foot{display:flex;gap:18px;margin-top:8px;font-size:9pt;line-height:1.45}
-  .foot .box{flex:1;border:1px solid #333;padding:5px 8px;min-height:.62in}
+  .foot{display:flex;gap:18px;margin-top:6px;font-size:8.5pt;line-height:1.3}
+  .foot .box{flex:1;border:1px solid #333;padding:4px 7px;min-height:.5in}
   .foot .box b{display:block;font-size:8.5pt;text-transform:uppercase;letter-spacing:.06em}
   .key{font-size:8pt;color:#333;margin-top:6px}
   .out{font-size:9.5pt;margin-top:6px}
   @media print{
-    body{background:#fff}.bar{display:none}
+    body{background:#fff}.bar{display:none}.noprint{display:none}
     .sheet{box-shadow:none;margin:0;padding:0;width:auto}
   }
 </style>
@@ -67,7 +67,7 @@
     document.getElementById('standaloneNote').style.display = 'block';
   }
 </script>
-{% if practice %}<div style="max-width:8in;margin:0 auto">{% include "manager/_practice_banner.html" %}</div>{% endif %}
+{% if practice %}<div class="noprint" style="max-width:8in;margin:0 auto">{% include "manager/_practice_banner.html" %}</div>{% endif %}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="dia" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
@@ -137,8 +137,7 @@
   <div class="foot">
     <div class="box"><b>Notes</b></div>
     <div class="box" style="flex:1.3"><b>Scoring key</b>
-      1B 2B 3B HR · BB walk · K strikeout · F fly out (F8) · 6-3 ground out · FC fielder's choice · E error · SAC sacrifice.<br>
-      Draw the path around the diamond; shade it in when the runner scores. Add up each row, then enter the totals on the website after the game.</div>
+      1B 2B 3B HR · BB walk · K strikeout · F fly out · G ground out · FC fielder's choice · E error · SAC sacrifice. Shade the diamond path when a run scores; enter totals online after the game.</div>
   </div>
 </div>
 </body>
