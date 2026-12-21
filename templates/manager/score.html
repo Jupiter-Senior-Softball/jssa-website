@@ -270,8 +270,15 @@
     $('dock').innerHTML=h;
     if(mode.t==='idle'){
       document.querySelectorAll('.pb button').forEach(function(b){b.onclick=function(){choose(b.getAttribute('data-r'))}});
-      $('undo').onclick=undo;$('skip').onclick=function(){add({t:'skip'})};
-      $('endInn').onclick=function(){if(confirm('End the inning now? (Use this for the clock.)'))add({t:'end'})};
+      $('undo').onclick=undo;
+      $('skip').onclick=function(){
+        if(confirm('Skip '+p.name+' without recording an at-bat, and move to the next batter?\n\nIf this was a mistake, tap "Undo last" right after.'))
+          add({t:'skip'})
+      };
+      $('endInn').onclick=function(){
+        if(confirm('End inning '+g.inn+' for '+CFG.team+' now, and move on to inning '+(g.inn+1)+'?\n\nDouble check the inning number above is really where you are before confirming. If this was a mistake, tap "Undo last" right after to go back.'))
+          add({t:'end'})
+      };
     }else{
       document.querySelectorAll('.rr button').forEach(function(b){b.onclick=function(){
         mode.d[b.getAttribute('data-k')]=+b.getAttribute('data-v');mode.rbi=autoRbi(mode.res,mode.d);render()}});
