@@ -276,8 +276,18 @@
           add({t:'skip'})
       };
       $('endInn').onclick=function(){
-        if(confirm('End inning '+g.inn+' for '+CFG.team+' now, and move on to inning '+(g.inn+1)+'?\n\nDouble check the inning number above is really where you are before confirming. If this was a mistake, tap "Undo last" right after to go back.'))
-          add({t:'end'})
+        var hasPlays=false;
+        for(var pi=0;pi<N;pi++)if((g.cells[pi][g.inn]||[]).length){hasPlays=true;break}
+        var msg;
+        if(!hasPlays){
+          msg='Heads up: inning '+g.inn+' hasn\'t had any batters yet (it may have just started on its own after 3 outs). '+
+              'Ending it now will SKIP inning '+g.inn+' with no at-bats recorded, and jump straight to inning '+(g.inn+1)+'. Are you sure?';
+        }else{
+          msg='End inning '+g.inn+' for '+CFG.team+' now, and move on to inning '+(g.inn+1)+'?\n\n'+
+              'Double check the inning number above is really where you are before confirming.';
+        }
+        msg+=' If this was a mistake, tap "Undo last" right after to go back.';
+        if(confirm(msg))add({t:'end'})
       };
     }else{
       document.querySelectorAll('.rr button').forEach(function(b){b.onclick=function(){
@@ -299,8 +309,13 @@
     var before=st.inn;
     add({t:'pa',b:st.idx,res:res,dest:d,rbi:rbi});
     mode={t:'idle'};
-    toast=(st.inn>before)?((st.limitHit?'Run limit reached':'3 outs')+' — now inning '+st.inn+'. Enter '+CFG.opp+"'s runs above."):'';
+    var endedInn=before,nowInn=st.inn,why=st.limitHit?'Run limit reached':'3 outs';
+    toast='';
     render();
+    // A real pause here, not just a line of text that's easy to miss -- this
+    // is exactly the moment a manager might not notice the inning already
+    // moved on, and go on to tap "End the inning" again by mistake.
+    if(nowInn>endedInn)alert(why+' — inning '+endedInn+' is over. Now batting in inning '+nowInn+'. Enter '+CFG.opp+"'s runs for inning "+endedInn+' using the + / − buttons above when you\'re ready.');
   }
   function add(e){S.events.push(e);touch();persist();render();queueSync()}
   function undo(){if(!S.events.length)return;S.events.pop();toast='';mode={t:'idle'};touch();persist();render();queueSync()}
