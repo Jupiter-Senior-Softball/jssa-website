@@ -68,6 +68,10 @@
 {% if practice %}{% include "manager/_practice_banner.html" %}{% endif %}
 {% if cfg.had_saved %}<div class="status wait" id="had">Stats for this game were already saved. Scoring here <strong>continues from those numbers</strong> and replaces them when it saves.</div>{% endif %}
 <div class="topbar"><span>{{ ent.team }} <small>vs. {{ game.opponent }} · {{ game.date }}</small></span><a href="{{ back_url }}">← Back to my games</a></div>
+{% if cfg.save_url %}<div class="status bad" id="conflict" style="display:none" role="alert">
+  <p><strong>Someone else has saved numbers for this game.</strong> Another phone (or another person using this link) saved this same game after you started. Only one set of numbers can be kept for a game.</p>
+  <p><button type="button" class="btn cf-theirs">Use the saved numbers (drop my plays)</button>
+  <button type="button" class="btn btn-ghost cf-mine">Replace them with what's on this phone</button></p></div>{% endif %}
 <div class="status wait" id="sync" role="status" aria-live="polite">Getting ready…</div>
 <p class="tip" style="margin:0 0 6px;font-size:.9rem">📱 Best with the iPad sideways. Tap a result for the batter whose square is lit yellow; the page counts outs, moves runners and adds runs and RBIs.</p>
 
@@ -92,6 +96,11 @@
   var KEYS=CFG.keys, P=CFG.players, N=P.length;
   var S=load();
   if(!S||!S.v2){S={v2:1,events:[],ver:0,sv:0}}      // older test plays from the first version are not carried over
+  // Plays are added to the numbers that were saved when this game was started on
+  // this device; remember those, so reloading the page never counts plays twice.
+  if(!S.events.length||!S.base){S.base=P.map(function(p){return p.base})}
+  P.forEach(function(p,i){p.base=S.base[i]||p.base});
+  var halted=false;
   var mode={t:'idle'};          // idle | runners {res,dest,rbi}
   var inflight=false,timer=null,msg="",toast="";
   var st=null;
@@ -337,19 +346,27 @@
     el.className='status wait';
     el.textContent=(navigator.onLine?'Sending… ':'No signal — ')+'saved on this device ('+n+' change'+(n===1?'':'s')+' waiting to go to the website).';
   }
+  function showConflict(){
+    var el=$('conflict');if(!el)return;el.style.display='block';
+    var b=el.querySelector('.cf-mine'),o=el.querySelector('.cf-theirs');
+    $('sync').className='status bad';$('sync').textContent='Paused: the website has numbers from another phone for this game.';
+    b.onclick=function(){S.override=true;S.force=true;S.ver=(S.ver||0)+1;persist();halted=false;el.style.display='none';sync()};
+    o.onclick=function(){if(confirm('Throw away the plays on THIS phone and use the numbers already on the website?')){S={v2:1,events:[],ver:0,sv:0};persist();location.reload()}};
+  }
   function queueSync(){clearTimeout(timer);timer=setTimeout(sync,1500)}
   function sync(){
     if(!CFG.save_url)return;                 // practice game: nothing is ever sent
-    if(inflight||pending()<=0&&!S.force)return;
+    if(halted||inflight||pending()<=0&&!S.force)return;
     if(!navigator.onLine){status();return}
     inflight=true;var sending=S.ver||0,T=totals(replay()),out={};
     P.forEach(function(p,i){out[p.name]=T[i]});
     var headers={'Content-Type':'application/json'};if(CFG.csrf)headers['X-CSRF-Token']=CFG.csrf;
-    fetch(CFG.save_url,{method:'POST',headers:headers,credentials:'same-origin',body:JSON.stringify({totals:out})})
+    fetch(CFG.save_url,{method:'POST',headers:headers,credentials:'same-origin',body:JSON.stringify({totals:out,since:(S.stamp!==undefined?S.stamp:CFG.stamp),force:!!S.override})})
       .then(function(r){if(r.status===400||r.redirected)throw new Error('signin');return r.json()})
       .then(function(j){
         inflight=false;
-        if(j.ok){S.sv=sending;S.force=false;msg='';persist()}
+        if(j.ok){S.sv=sending;S.force=false;S.override=false;S.stamp=j.stamp||'';msg='';persist()}
+        else if(j.conflict){halted=true;S.stamp=j.stamp;showConflict();return}
         else{msg='The website did not accept the numbers: '+(j.problems||[]).join(' ')+' Your plays are safe on this device.'}
         status();if(pending()>0&&j.ok)queueSync();
       })

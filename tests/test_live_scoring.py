@@ -71,3 +71,20 @@ check("scorekeeper service worker is served", sc.get("/scorekeeper/sw.js").statu
 home = c.get("/manager/team").get_data(as_text=True)
 check("the games list offers Score live", "Score live" in home)
 print("ALL PASSED")
+
+# --- two phones scoring the same game: the second save is noticed, not silently replacing the first ---
+import time
+page = c.get("/manager/game/%s/score" % tok).get_data(as_text=True)
+stamp0 = page.split('"stamp": "')[1].split('"')[0]
+check("page carries the saved-at stamp of the saved numbers", stamp0 != "" and 'id="conflict"' in page)
+def bump():            # pretend another phone saved at a later time
+    for r in sstore: r[-1] = "2099-01-01 00:00:00"
+bump()
+j = c.post(save, json=dict(good, since=stamp0), headers={"X-CSRF-Token": csrf}).get_json()
+check("a save from a phone that missed someone else's save is held back", not j["ok"] and j.get("conflict") and j["stamp"] == "2099-01-01 00:00:00")
+check("...and nothing was overwritten", {x[5]: x for x in sstore}["Al Aces"][8] == "2")
+j = c.post(save, json=dict(good, since=stamp0, force=True), headers={"X-CSRF-Token": csrf}).get_json()
+check("'replace them' goes through and hands back the new stamp", j["ok"] and j["stamp"] not in ("", "2099-01-01 00:00:00"))
+j2 = c.post(save, json=dict(good, since=j["stamp"]), headers={"X-CSRF-Token": csrf}).get_json()
+check("the same phone can keep saving", j2["ok"])
+check("older pages that send no 'since' still save", c.post(save, json=good, headers={"X-CSRF-Token": csrf}).get_json()["ok"])

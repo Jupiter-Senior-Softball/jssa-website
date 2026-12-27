@@ -179,3 +179,13 @@ A public, noindex, no-sign-in playground using the same pretend team as the samp
 - The sample pages (`/manager/demo`…) are linked from the hub. A "Practice area" link also sits on the manager games page and the sign-in page.
 
 To change the pretend roster, edit `demo_data.py`. To remove it all, delete the `practice_*` routes in `manager_portal.py`. Test: `tests/test_practice.py`.
+
+## Two phones scoring the same game
+A game has one set of saved numbers; the last save replaces the one before. The live scorebook now
+notices when the numbers on the website changed since this phone last looked (it sends the "Saved At"
+time it knows about; the server compares it with the sheet). If they differ, saving pauses and the
+phone offers two buttons: **Use the saved numbers (drop my plays)** or **Replace them with what's on
+this phone**. Nothing is overwritten until a person chooses. Phones also remember the numbers they
+started the game from, so reloading the page no longer counts plays twice. Taking turns works: the
+second phone loads after the first has saved and continues from those numbers. To undo this change,
+revert the pull request; the sheet layout is unchanged.
