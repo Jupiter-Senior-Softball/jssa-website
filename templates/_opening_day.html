@@ -13,11 +13,16 @@
     .od-title h2 span{display:inline-block;margin:0 .2em}
     .od .od-when{font-weight:700;font-size:clamp(1.1rem,2.2vw,1.5rem);color:#cdd9f5;margin:12px 0 22px}
     .od-row{display:flex;gap:34px;max-width:1140px;margin:0 auto;align-items:center}
-    .od-photos{width:376px;flex:none}
-    .od-photos img{display:block;width:338px;aspect-ratio:1000/463;object-fit:cover;background:#fff;
-      border:6px solid #fff;border-radius:8px;box-shadow:0 12px 28px #0009}
-    .od-photos .od-red{object-position:50% 35%;transform:rotate(-6deg)}
-    .od-photos .od-white{transform:rotate(5deg);margin:-8px 0 0 38px}
+    .od-photos{position:relative;flex:none;width:440px;aspect-ratio:7/5;overflow:hidden;background:#05080f;
+      border:6px solid #fff;border-radius:12px;box-shadow:0 14px 34px #0009;transform:rotate(-2deg)}
+    .od-slide{position:absolute;inset:0;opacity:0;transition:opacity 1s}
+    .od-slide.on{opacity:1}
+    .od-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .od-red img{object-position:50% 80%}
+    /* The White photo is very wide: show all of it, over a soft copy of itself,
+       so nobody on either end is cut off. */
+    .od-white .od-back{filter:blur(14px) brightness(.55);transform:scale(1.15)}
+    .od-white .od-full{object-fit:contain}
     .od-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:26px}
     .od-board{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
     .od-tile{background:#05080f;border:3px solid #56688f;border-radius:14px;padding:26px 0 18px}
@@ -35,12 +40,11 @@
     @keyframes od-spin{to{rotate:360deg}}
     @media(max-width:860px){
       .od-row{flex-direction:column;align-items:stretch}
-      .od-photos{order:2;width:auto;display:flex;justify-content:center;align-items:center;gap:6px;margin-top:8px}
-      .od-photos .od-red,.od-photos .od-white{width:48%;max-width:338px;margin:0;border-width:4px}
+      .od-photos{order:2;width:auto;margin:8px 4px 0}
       .od-board{gap:6px}
       .od-lab{font-size:.82rem;letter-spacing:.04em}
     }
-    @media(prefers-reduced-motion:reduce){.od-fly{display:none}}
+    @media(prefers-reduced-motion:reduce){.od-fly{display:none}.od-slide{transition:none}}
   </style>
   <div class="od-fly" aria-hidden="true"><img src="/static/softball-hero.png" alt=""></div>
   <div class="od-title">
@@ -51,8 +55,13 @@
   <p class="od-when">Monday, January 4 · First pitch 9:00 AM · Jupiter Community Park</p>
   <div class="od-row">
     <div class="od-photos">
-      <img class="od-red" src="/static/fall-2026-red-champions.jpg" alt="Bad Moon Rising, Fall 2026 Red Division champions">
-      <img class="od-white" src="/static/fall-2026-white-champions.jpg" alt="Ben Gay Bombers, Fall 2026 White Division champions">
+      <div class="od-slide od-red on">
+        <img src="/static/fall-2026-red-champions.jpg" alt="Bad Moon Rising, Fall 2026 Red Division champions">
+      </div>
+      <div class="od-slide od-white">
+        <img class="od-back" src="/static/fall-2026-white-champions.jpg" alt="">
+        <img class="od-full" src="/static/fall-2026-white-champions.jpg" alt="Ben Gay Bombers, Fall 2026 White Division champions">
+      </div>
     </div>
     <div class="od-main">
       <div class="od-board" id="odBoard" data-target="2027-01-04T09:00:00-05:00">
@@ -66,6 +75,15 @@
     </div>
   </div>
   <script>
+  // Take turns between the two champion photos, 7 seconds each.
+  (function(){
+    var slides = document.querySelectorAll('.od-slide'), i = 0;
+    setInterval(function(){
+      slides[i].classList.remove('on');
+      i = (i + 1) % slides.length;
+      slides[i].classList.add('on');
+    }, 7000);
+  })();
   (function(){
     var board = document.getElementById('odBoard');
     var target = Date.parse(board.getAttribute('data-target'));
