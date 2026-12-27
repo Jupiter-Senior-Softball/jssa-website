@@ -29,6 +29,7 @@
     .od-num{font-size:clamp(1.9rem,3.2vw,2.5rem);color:#ffd23f;text-shadow:0 0 20px #ffb40088}
     .od-lab{font-size:.85rem;font-weight:800;letter-spacing:.1em;margin-top:4px}
     .od-play{font-size:clamp(1.5rem,2.4vw,1.9rem)}
+    .od .od-see{margin:2px 0 -2px;font-weight:800;font-size:1.15rem;color:#fff}
     .od-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .od-btn{display:block;background:#d8262b;color:#fff;border:3px solid #fff;border-radius:14px;
       padding:10px 14px;font-family:var(--display);font-weight:800;font-size:1.15rem}
@@ -40,7 +41,6 @@
     @keyframes od-y{0%{translate:0 120px}50%{translate:0 -260px}100%{translate:0 60px}}
     @keyframes od-spin{to{rotate:360deg}}
     @media(max-width:860px){
-      .od-btns{grid-template-columns:1fr}
       .od-title{gap:8px}
       .od-title img{width:26px}
       .od-main{max-width:420px;width:100%;align-self:center}
@@ -76,9 +76,10 @@
         <div class="od-tile"><div class="od-num od-varsity" data-u="s">–</div><div class="od-lab">SEC</div></div>
       </div>
       <div class="od-play od-varsity">Play Ball!</div>
+      <p class="od-see">See the teams and schedules here</p>
       <div class="od-btns">
-        <a class="od-btn" href="/league/schedules">See the Schedule →</a>
-        <a class="od-btn" href="/league/rosters">See Team Rosters →</a>
+        <a class="od-btn" href="/league/schedules">Schedules →</a>
+        <a class="od-btn" href="/league/rosters">Teams →</a>
       </div>
     </div>
   </div>
