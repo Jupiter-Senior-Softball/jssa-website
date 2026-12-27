@@ -9,22 +9,21 @@
     .od-varsity{font-family:'Sablon Up','Archivo',sans-serif;font-weight:400;text-transform:uppercase;line-height:1}
     .od .od-main h2{margin:0;color:#fff;font-size:clamp(2.8rem,6.4vw,5.5rem)}
     .od .od-when{display:table;background:#d8262b;border-radius:10px;padding:4px 14px;font-weight:700;font-size:1rem;color:#fff;margin:0 auto}
-    .od-row{display:flex;gap:40px;max-width:1140px;margin:0 auto;align-items:stretch}
+    .od-row{display:flex;gap:40px;max-width:1070px;margin:0 auto;align-items:center}
     /* The team names roll upward without a break; the list is in the page twice
        so the loop has no seam. */
-    .od-teams{width:min(480px,40vw);flex:none;height:370px;overflow:hidden;background:#fff;color:#16233f;
+    .od-teams{width:min(408px,34vw);flex:none;height:315px;overflow:hidden;background:#fff;color:#16233f;
       border-radius:14px;box-shadow:0 14px 34px #0009}
-    .od-teams ul{list-style:none;margin:0;padding:0;animation:od-roll var(--od-time,24s) linear infinite}
+    .od-teams ul{list-style:none;margin:0;padding:0;animation:od-roll var(--od-time,20s) linear infinite}
     .od-teams:hover ul{animation-play-state:paused}
-    .od-teams li{height:66px;display:flex;align-items:center;justify-content:center;padding:0 10px;
-      border-bottom:1px solid #dde5f1;font-family:var(--display);font-weight:800;font-size:clamp(1.35rem,2.6vw,2rem)}
+    .od-teams li{height:56px;display:flex;align-items:center;justify-content:center;padding:0 10px;
+      border-bottom:1px solid #dde5f1;font-family:var(--display);font-weight:800;font-size:clamp(1.2rem,2.2vw,1.7rem)}
     @keyframes od-roll{to{transform:translateY(-50%)}}
-    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:12px}
     .od-board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
     .od-tile{background:#05080f;border:3px solid #56688f;border-radius:12px;padding:7px 0 6px}
     .od-num{font-size:clamp(1.9rem,3.2vw,2.5rem);color:#ffd23f;text-shadow:0 0 20px #ffb40088}
     .od-lab{font-size:.85rem;font-weight:800;letter-spacing:.1em;margin-top:4px}
-    .od .od-see{margin:2px 0 -2px;font-weight:800;font-size:1.15rem;color:#fff}
     .od-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .od-btn{display:block;background:#d8262b;color:#fff;border:3px solid #fff;border-radius:14px;
       padding:10px 14px;font-family:var(--display);font-weight:800;font-size:1.15rem}
@@ -40,7 +39,7 @@
     @media(max-width:860px){
       .od-main{max-width:420px;width:100%;align-self:center}
       .od-row{flex-direction:column;align-items:stretch;gap:18px}
-      .od-teams{order:2;width:100%;max-width:420px;height:330px;align-self:center}
+      .od-teams{order:2;width:100%;max-width:357px;height:280px;align-self:center}
       .od-board{gap:6px}
       .od-lab{font-size:.82rem;letter-spacing:.04em}
     }
@@ -52,7 +51,7 @@
   <div class="od-row">
     {% if opening_day_teams %}
     <div class="od-teams">
-      <ul style="--od-time:{{ (opening_day_teams|length * 1.6)|round|int }}s">
+      <ul style="--od-time:{{ (opening_day_teams|length * 4 / 3)|round|int }}s">
         {% for name in opening_day_teams %}<li>{{ name }}</li>{% endfor %}
         {% for name in opening_day_teams %}<li class="od-again" aria-hidden="true">{{ name }}</li>{% endfor %}
       </ul>
@@ -67,7 +66,6 @@
         <div class="od-tile"><div class="od-num od-varsity" data-u="m">–</div><div class="od-lab">MIN</div></div>
         <div class="od-tile"><div class="od-num od-varsity" data-u="s">–</div><div class="od-lab">SEC</div></div>
       </div>
-      <p class="od-see">See the teams and schedules here</p>
       <div class="od-btns">
         <a class="od-btn" href="/league/schedules">Schedules →</a>
         <a class="od-btn" href="/league/rosters">Teams →</a>
