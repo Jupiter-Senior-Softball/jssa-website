@@ -1,34 +1,29 @@
-<!-- ============ OPENING DAY, WINTER 2027 ============ -->
+<!-- ============ OPENING DAY ============ -->
 {# A short-run feature that stands in for the three league buttons. It takes
    itself down at midnight at the start of Tuesday, January 5, 2027 (see
    OPENING_DAY_ENDS in app.py). Preview with ?opening=on or ?opening=off. #}
-<section class="od" aria-label="Opening Day, Winter 2027">
+<section class="od" aria-label="Opening Day">
   <style>
     .od{position:relative;overflow:hidden;color:#fff;text-align:center;padding:14px 20px 18px;
       background:radial-gradient(circle at 15% 0,#35508f 0,#16233f 55%,#0b1326 100%)}
     .od-varsity{font-family:'Sablon Up','Archivo',sans-serif;font-weight:400;text-transform:uppercase;line-height:1}
-    .od-title{display:flex;align-items:center;justify-content:center;gap:18px}
-    .od-title img{width:clamp(30px,5vw,62px);height:auto}
-    .od .od-title h2{margin:0;color:#fff;font-size:clamp(2.6rem,6.4vw,5.25rem)}
-    .od-title h2 span{display:inline-block;margin:0 .2em}
+    .od .od-main h2{margin:0;color:#fff;font-size:clamp(2.8rem,6.4vw,5.5rem)}
     .od .od-when{display:table;background:#d8262b;border-radius:10px;padding:4px 14px;font-weight:700;font-size:1rem;color:#fff;margin:0 auto}
-    .od-row{display:flex;gap:30px;max-width:1030px;margin:10px auto 0;align-items:center}
-    .od-photos{position:relative;flex:none;width:min(350px,31vw);aspect-ratio:7/5;overflow:hidden;background:#05080f;
-      border:6px solid #fff;border-radius:12px;box-shadow:0 14px 34px #0009;transform:rotate(-2deg)}
-    .od-slide{position:absolute;inset:0;opacity:0;transition:opacity 1s}
-    .od-slide.on{opacity:1}
-    .od-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-    .od-red img{object-position:50% 80%}
-    /* The White photo is very wide: show all of it, over a soft copy of itself,
-       so nobody on either end is cut off. */
-    .od-white .od-back{filter:blur(14px) brightness(.55);transform:scale(1.15)}
-    .od-white .od-full{object-fit:contain}
-    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
+    .od-row{display:flex;gap:40px;max-width:1140px;margin:0 auto;align-items:stretch}
+    /* The team names roll upward without a break; the list is in the page twice
+       so the loop has no seam. */
+    .od-teams{width:min(480px,40vw);flex:none;height:370px;overflow:hidden;background:#fff;color:#16233f;
+      border-radius:14px;box-shadow:0 14px 34px #0009}
+    .od-teams ul{list-style:none;margin:0;padding:0;animation:od-roll var(--od-time,24s) linear infinite}
+    .od-teams:hover ul{animation-play-state:paused}
+    .od-teams li{height:66px;display:flex;align-items:center;justify-content:center;padding:0 10px;
+      border-bottom:1px solid #dde5f1;font-family:var(--display);font-weight:800;font-size:clamp(1.35rem,2.6vw,2rem)}
+    @keyframes od-roll{to{transform:translateY(-50%)}}
+    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
     .od-board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
     .od-tile{background:#05080f;border:3px solid #56688f;border-radius:12px;padding:7px 0 6px}
     .od-num{font-size:clamp(1.9rem,3.2vw,2.5rem);color:#ffd23f;text-shadow:0 0 20px #ffb40088}
     .od-lab{font-size:.85rem;font-weight:800;letter-spacing:.1em;margin-top:4px}
-    .od-play{font-size:clamp(1.5rem,2.4vw,1.9rem)}
     .od .od-see{margin:2px 0 -2px;font-weight:800;font-size:1.15rem;color:#fff}
     .od-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .od-btn{display:block;background:#d8262b;color:#fff;border:3px solid #fff;border-radius:14px;
@@ -40,36 +35,31 @@
     @keyframes od-x{to{left:calc(100% + 40px)}}
     @keyframes od-y{0%{translate:0 120px}50%{translate:0 -260px}100%{translate:0 60px}}
     @keyframes od-spin{to{rotate:360deg}}
-    /* Keep the date band on one line beside the photo. */
+    /* Keep the date band on one line beside the team list. */
     @media(min-width:1000px){.od .od-when{white-space:nowrap;font-size:min(1rem,1.4vw)}}
     @media(max-width:860px){
-      .od-title{gap:8px}
-      .od-title img{width:26px}
       .od-main{max-width:420px;width:100%;align-self:center}
-      .od-row{flex-direction:column;align-items:stretch}
-      .od-photos{order:2;width:100%;max-width:240px;margin:4px 0 0;align-self:center;margin:4px 4px 0}
+      .od-row{flex-direction:column;align-items:stretch;gap:18px}
+      .od-teams{order:2;width:100%;max-width:420px;height:330px;align-self:center}
       .od-board{gap:6px}
       .od-lab{font-size:.82rem;letter-spacing:.04em}
     }
-    @media(prefers-reduced-motion:reduce){.od-fly{display:none}.od-slide{transition:none}}
+    /* With animations turned off, the list holds still and can be scrolled by hand. */
+    @media(prefers-reduced-motion:reduce){.od-fly{display:none}
+      .od-teams{overflow-y:auto}.od-teams ul{animation:none}.od-teams .od-again{display:none}}
   </style>
   <div class="od-fly" aria-hidden="true"><img src="/static/softball-hero.png" alt=""></div>
-  <div class="od-title">
-    <img src="/static/softball-hero.png" alt="">
-    <h2 class="od-varsity"><span>Opening Day</span> <span>Winter 2027</span></h2>
-    <img src="/static/softball-hero.png" alt="">
-  </div>
   <div class="od-row">
-    <div class="od-photos">
-      <div class="od-slide od-red on">
-        <img src="/static/fall-2026-red-champions.jpg" alt="Bad Moon Rising, Fall 2026 Red Division champions">
-      </div>
-      <div class="od-slide od-white">
-        <img class="od-back" src="/static/fall-2026-white-champions.jpg" alt="">
-        <img class="od-full" src="/static/fall-2026-white-champions.jpg" alt="Ben Gay Bombers, Fall 2026 White Division champions">
-      </div>
+    {% if opening_day_teams %}
+    <div class="od-teams">
+      <ul style="--od-time:{{ (opening_day_teams|length * 1.6)|round|int }}s">
+        {% for name in opening_day_teams %}<li>{{ name }}</li>{% endfor %}
+        {% for name in opening_day_teams %}<li class="od-again" aria-hidden="true">{{ name }}</li>{% endfor %}
+      </ul>
     </div>
+    {% endif %}
     <div class="od-main">
+      <h2 class="od-varsity">Opening Day</h2>
       <p class="od-when">Monday, January 4 · First pitch 9:00 AM · Jupiter Community Park</p>
       <div class="od-board" id="odBoard" data-target="2027-01-04T09:00:00-05:00">
         <div class="od-tile"><div class="od-num od-varsity" data-u="d">–</div><div class="od-lab">DAYS</div></div>
@@ -77,7 +67,6 @@
         <div class="od-tile"><div class="od-num od-varsity" data-u="m">–</div><div class="od-lab">MIN</div></div>
         <div class="od-tile"><div class="od-num od-varsity" data-u="s">–</div><div class="od-lab">SEC</div></div>
       </div>
-      <div class="od-play od-varsity">Play Ball!</div>
       <p class="od-see">See the teams and schedules here</p>
       <div class="od-btns">
         <a class="od-btn" href="/league/schedules">Schedules →</a>
@@ -86,15 +75,6 @@
     </div>
   </div>
   <script>
-  // Take turns between the two champion photos, 5 seconds each.
-  (function(){
-    var slides = document.querySelectorAll('.od-slide'), i = 0;
-    setInterval(function(){
-      slides[i].classList.remove('on');
-      i = (i + 1) % slides.length;
-      slides[i].classList.add('on');
-    }, 5000);
-  })();
   (function(){
     var board = document.getElementById('odBoard');
     var target = Date.parse(board.getAttribute('data-target'));
@@ -102,7 +82,7 @@
     function set(u, v){ board.querySelector('[data-u="' + u + '"]').textContent = v; }
     function tick(){
       var s = Math.floor((target - Date.now()) / 1000);
-      // Once the first pitch is thrown the clock steps aside; "Play Ball!" stays.
+      // Once the first pitch is thrown the clock steps aside.
       if (s <= 0){ board.style.display = 'none'; return; }
       set('d', Math.floor(s / 86400));
       set('h', two(Math.floor(s / 3600) % 24));
