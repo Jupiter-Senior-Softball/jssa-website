@@ -8,12 +8,12 @@
       background:radial-gradient(circle at 15% 0,#35508f 0,#16233f 55%,#0b1326 100%)}
     .od-varsity{font-family:'Sablon Up','Archivo',sans-serif;font-weight:400;text-transform:uppercase;line-height:1}
     .od-title{display:flex;align-items:center;justify-content:center;gap:18px}
-    .od-title img{width:clamp(30px,4.2vw,48px);height:auto}
-    .od .od-title h2{margin:0;color:#fff;font-size:clamp(1.9rem,4.6vw,3.5rem)}
+    .od-title img{width:clamp(30px,5vw,62px);height:auto}
+    .od .od-title h2{margin:0;color:#fff;font-size:clamp(2.6rem,6.4vw,5.25rem)}
     .od-title h2 span{display:inline-block;margin:0 .2em}
     .od .od-when{font-weight:700;font-size:clamp(1.05rem,1.8vw,1.2rem);color:#cdd9f5;margin:6px 0 14px}
-    .od-row{display:flex;gap:28px;max-width:1000px;margin:0 auto;align-items:center}
-    .od-photos{position:relative;flex:none;width:380px;aspect-ratio:7/5;overflow:hidden;background:#05080f;
+    .od-row{display:flex;gap:26px;max-width:760px;margin:0 auto;align-items:center}
+    .od-photos{position:relative;flex:none;width:270px;aspect-ratio:7/5;overflow:hidden;background:#05080f;
       border:6px solid #fff;border-radius:12px;box-shadow:0 14px 34px #0009;transform:rotate(-2deg)}
     .od-slide{position:absolute;inset:0;opacity:0;transition:opacity 1s}
     .od-slide.on{opacity:1}
@@ -23,14 +23,14 @@
        so nobody on either end is cut off. */
     .od-white .od-back{filter:blur(14px) brightness(.55);transform:scale(1.15)}
     .od-white .od-full{object-fit:contain}
-    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
-    .od-board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-    .od-tile{background:#05080f;border:3px solid #56688f;border-radius:12px;padding:15px 0 11px}
-    .od-num{font-size:clamp(2.4rem,6vw,4.6rem);color:#ffd23f;text-shadow:0 0 20px #ffb40088}
-    .od-lab{font-size:.95rem;font-weight:800;letter-spacing:.1em;margin-top:4px}
-    .od-play{font-size:clamp(2rem,4.6vw,3.4rem)}
+    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
+    .od-board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .od-tile{background:#05080f;border:3px solid #56688f;border-radius:12px;padding:7px 0 6px}
+    .od-num{font-size:clamp(1.9rem,3.2vw,2.5rem);color:#ffd23f;text-shadow:0 0 20px #ffb40088}
+    .od-lab{font-size:.85rem;font-weight:800;letter-spacing:.1em;margin-top:4px}
+    .od-play{font-size:clamp(1.5rem,2.4vw,1.9rem)}
     .od-btn{display:block;background:#d8262b;color:#fff;border:3px solid #fff;border-radius:14px;
-      padding:13px 16px;font-family:var(--display);font-weight:800;font-size:clamp(1.2rem,2vw,1.4rem)}
+      padding:10px 14px;font-family:var(--display);font-weight:800;font-size:1.15rem}
     .od-btn:hover{background:#b81d22}
     .od-fly{position:absolute;left:-160px;top:45%;width:130px;pointer-events:none;z-index:5;
       animation:od-x 2.8s linear .6s forwards}
@@ -39,8 +39,11 @@
     @keyframes od-y{0%{translate:0 120px}50%{translate:0 -260px}100%{translate:0 60px}}
     @keyframes od-spin{to{rotate:360deg}}
     @media(max-width:860px){
+      .od-title{gap:8px}
+      .od-title img{width:26px}
+      .od-main{max-width:420px;width:100%;align-self:center}
       .od-row{flex-direction:column;align-items:stretch}
-      .od-photos{order:2;width:100%;max-width:290px;align-self:center;margin:4px 4px 0}
+      .od-photos{order:2;width:100%;max-width:240px;align-self:center;margin:4px 4px 0}
       .od-board{gap:6px}
       .od-lab{font-size:.82rem;letter-spacing:.04em}
     }
