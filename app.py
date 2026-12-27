@@ -97,9 +97,24 @@ def _season_context():
         mode = peek
     return {"season_mode": mode, "season_name": name,
             "season_first_pitch": first_pitch,
+            "opening_day_on": _opening_day_on(),
             "members_page_on": _members_page_visible(),
             "leaders_page_on": _leaders_page_visible(),
             "photo_gallery_on": _photo_gallery_visible()}
+
+
+# The homepage's "Opening Day, Winter 2027" feature comes down by itself here,
+# and the three league buttons come back.
+OPENING_DAY_ENDS = datetime.datetime(2027, 1, 5, tzinfo=sheets._EASTERN)
+
+
+def _opening_day_on():
+    """True until OPENING_DAY_ENDS. ?opening=on or ?opening=off previews either
+    look for that one page view only."""
+    peek = (request.args.get("opening") or "").strip().upper()
+    if peek in ("ON", "OFF"):
+        return peek == "ON"
+    return datetime.datetime.now(sheets._EASTERN) < OPENING_DAY_ENDS
 
 
 def _photo_gallery_visible():
