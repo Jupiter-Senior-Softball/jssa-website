@@ -818,6 +818,7 @@ def _score_view(div, team, game, save_url, sw_url, back_url, csrf, scorer):
                      "base": {k: int((saved.get(b["name"].lower()) or {}).get(k, 0) or 0) for k in keys}}
                     for b in batters],
         "had_saved": bool(saved),
+        "stamp": lineups.saved_stamp(div, team, game),
         "team": team, "opp": game.get("opponent", "Opponent"),
     }
     resp = make_response(render_template(
@@ -835,6 +836,14 @@ def _score_save(div, team, game, csrf_ok, who):
     lineup = lineups.saved_lineup(div, team, game)
     batters = [r for r in (lineup or []) if r["status"] == "IN"]
     data = request.get_json(silent=True) or {}
+    # Two phones scoring the same game: the last save replaces the first. If the
+    # saved numbers changed since this phone last looked, say so instead of
+    # quietly overwriting them (the phone then asks which numbers to keep).
+    since = data.get("since")
+    if since is not None and not data.get("force"):
+        now = lineups.saved_stamp(div, team, game)
+        if now and str(since) != now:
+            return jsonify(ok=False, conflict=True, stamp=now), 200
     totals = data.get("totals") if isinstance(data.get("totals"), dict) else {}
     form = {"name": [b["name"] for b in batters]}
     for k, _ in lineups.STAT_FIELDS:
@@ -849,7 +858,8 @@ def _score_save(div, team, game, csrf_ok, who):
     except Exception:
         return jsonify(ok=False, problems=["The website couldn't save just now. Your plays are safe on this device."]), 200
     lineups.log_activity(div, team, who, "Saved stats (live)", lineups.game_key(div, game))
-    return jsonify(ok=True, warnings=lineups.stat_warnings(rows, game)), 200
+    return jsonify(ok=True, warnings=lineups.stat_warnings(rows, game),
+                   stamp=lineups.saved_stamp(div, team, game)), 200
 
 
 @bp.route("/sw.js")

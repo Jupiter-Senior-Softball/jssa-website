@@ -548,6 +548,27 @@ def saved_stats(division, team, game):
     return {r["name"].lower(): r for r in _stat_records(team) if r["game"] == key}
 
 
+def saved_stamp(division, team, game):
+    """The 'Saved At' time on this game's saved stats ("" if none yet). The live
+    scorebook uses it to notice that another phone saved the same game."""
+    key = game_key(division, game)
+    try:
+        rows = _read_stat_rows()
+    except Exception:
+        return ""
+    if not rows:
+        return ""
+    head = [sheets._clean(c).lower() for c in rows[0]]
+    if "game" not in head or "team" not in head or "saved at" not in head:
+        return ""
+    gi, ti, si = head.index("game"), head.index("team"), head.index("saved at")
+    best = ""
+    for r in rows[1:]:
+        if len(r) > max(gi, ti, si) and r[gi] == key and _same_team(r[ti], team):
+            best = max(best, str(r[si]))
+    return best
+
+
 def clean_stats(batters, form):
     """Check the submitted numbers. `batters` are the saved lineup's IN players
     (the only people stats can be entered for); `form` maps each field to a list,
