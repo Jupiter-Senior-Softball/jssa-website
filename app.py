@@ -103,7 +103,7 @@ def _season_context():
             "photo_gallery_on": _photo_gallery_visible()}
 
 
-# The homepage's "Opening Day, Winter 2027" feature comes down by itself here,
+# The homepage's "Opening Day" feature comes down by itself here,
 # and the three league buttons come back.
 OPENING_DAY_ENDS = datetime.datetime(2027, 1, 5, tzinfo=sheets._EASTERN)
 
@@ -209,7 +209,18 @@ def home():
         next_season = sheets.next_season_rosters()
     except Exception:
         next_season = None
+    # Team names for the Opening Day scroll: the same list the Rosters page shows.
+    opening_day_teams = []
+    if _opening_day_on():
+        try:
+            rosters = sheets.league_season()["rosters"]
+            opening_day_teams = sorted(
+                {t["team"] for div in rosters.values() for t in div if t.get("team")},
+                key=str.lower)
+        except Exception:
+            opening_day_teams = []
     return render_template("index.html", notices=notices,
+                           opening_day_teams=opening_day_teams,
                            teams_posted=teams_posted, blackboard=blackboard,
                            board=board, sponsors=sponsor_list,
                            views=views,
