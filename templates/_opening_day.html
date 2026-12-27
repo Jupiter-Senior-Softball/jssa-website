@@ -11,8 +11,8 @@
     .od-title img{width:clamp(30px,5vw,62px);height:auto}
     .od .od-title h2{margin:0;color:#fff;font-size:clamp(2.6rem,6.4vw,5.25rem)}
     .od-title h2 span{display:inline-block;margin:0 .2em}
-    .od .od-when{display:table;background:#d8262b;border-radius:10px;padding:4px 14px;font-weight:700;font-size:1.05rem;color:#fff;margin:0 auto}
-    .od-row{display:flex;gap:30px;max-width:980px;margin:10px auto 0;align-items:center}
+    .od .od-when{display:table;background:#d8262b;border-radius:10px;padding:4px 14px;font-weight:700;font-size:1rem;color:#fff;margin:0 auto}
+    .od-row{display:flex;gap:30px;max-width:1030px;margin:10px auto 0;align-items:center}
     .od-photos{position:relative;flex:none;width:min(350px,31vw);aspect-ratio:7/5;overflow:hidden;background:#05080f;
       border:6px solid #fff;border-radius:12px;box-shadow:0 14px 34px #0009;transform:rotate(-2deg)}
     .od-slide{position:absolute;inset:0;opacity:0;transition:opacity 1s}
@@ -40,6 +40,8 @@
     @keyframes od-x{to{left:calc(100% + 40px)}}
     @keyframes od-y{0%{translate:0 120px}50%{translate:0 -260px}100%{translate:0 60px}}
     @keyframes od-spin{to{rotate:360deg}}
+    /* Keep the date band on one line beside the photo. */
+    @media(min-width:1000px){.od .od-when{white-space:nowrap;font-size:min(1rem,1.4vw)}}
     @media(max-width:860px){
       .od-title{gap:8px}
       .od-title img{width:26px}
