@@ -75,14 +75,14 @@
     </div>
   </div>
   <script>
-  // Take turns between the two champion photos, 7 seconds each.
+  // Take turns between the two champion photos, 5 seconds each.
   (function(){
     var slides = document.querySelectorAll('.od-slide'), i = 0;
     setInterval(function(){
       slides[i].classList.remove('on');
       i = (i + 1) % slides.length;
       slides[i].classList.add('on');
-    }, 7000);
+    }, 5000);
   })();
   (function(){
     var board = document.getElementById('odBoard');
