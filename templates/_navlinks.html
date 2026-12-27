@@ -23,6 +23,14 @@
 </details>
 {% endif %}
 
+{# The two things players look for most in league season get their own spot. #}
+{% if season_mode == 'LEAGUE' %}
+<a href="/league/rosters">Teams</a>
+<a href="/league/schedules">Schedules</a>
+{# Slightly tighter spacing so the longer menu still fits on one line. #}
+<style>@media(min-width:861px){.menubar .menubar-inner a,.menubar .menubar-inner summary{padding-left:10px;padding-right:10px}}</style>
+{% endif %}
+
 <details class="navgroup">
   <summary>League Games</summary>
   <div class="navmenu">
