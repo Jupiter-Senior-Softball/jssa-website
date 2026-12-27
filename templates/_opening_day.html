@@ -11,9 +11,9 @@
     .od-title img{width:clamp(30px,5vw,62px);height:auto}
     .od .od-title h2{margin:0;color:#fff;font-size:clamp(2.6rem,6.4vw,5.25rem)}
     .od-title h2 span{display:inline-block;margin:0 .2em}
-    .od .od-when{position:relative;z-index:2;text-shadow:0 2px 8px #000,0 0 3px #000;font-weight:700;font-size:clamp(1.05rem,1.8vw,1.2rem);color:#cdd9f5;margin:6px 0 14px}
-    .od-row{display:flex;gap:0;max-width:900px;margin:0 auto;align-items:center}
-    .od-photos{position:relative;flex:none;width:540px;margin:-30px -100px -6px 0;z-index:1;aspect-ratio:7/5;overflow:hidden;background:#05080f;
+    .od .od-when{display:table;background:#d8262b;border-radius:10px;padding:6px 18px;font-weight:700;font-size:clamp(1.05rem,1.8vw,1.2rem);color:#fff;margin:8px auto 18px}
+    .od-row{display:flex;gap:32px;max-width:960px;margin:0 auto;align-items:center}
+    .od-photos{position:relative;flex:none;width:432px;aspect-ratio:7/5;overflow:hidden;background:#05080f;
       border:6px solid #fff;border-radius:12px;box-shadow:0 14px 34px #0009;transform:rotate(-2deg)}
     .od-slide{position:absolute;inset:0;opacity:0;transition:opacity 1s}
     .od-slide.on{opacity:1}
@@ -23,7 +23,7 @@
        so nobody on either end is cut off. */
     .od-white .od-back{filter:blur(14px) brightness(.55);transform:scale(1.15)}
     .od-white .od-full{object-fit:contain}
-    .od-main{position:relative;z-index:2;text-shadow:0 2px 8px #000,0 0 3px #000;flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
+    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
     .od-board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
     .od-tile{background:#05080f;border:3px solid #56688f;border-radius:12px;padding:7px 0 6px}
     .od-num{font-size:clamp(1.9rem,3.2vw,2.5rem);color:#ffd23f;text-shadow:0 0 20px #ffb40088}
@@ -45,7 +45,7 @@
       .od-title img{width:26px}
       .od-main{max-width:420px;width:100%;align-self:center}
       .od-row{flex-direction:column;align-items:stretch}
-      .od-photos{order:2;width:100%;max-width:370px;margin:4px 0 0;align-self:center;margin:4px 4px 0}
+      .od-photos{order:2;width:100%;max-width:300px;margin:4px 0 0;align-self:center;margin:4px 4px 0}
       .od-board{gap:6px}
       .od-lab{font-size:.82rem;letter-spacing:.04em}
     }
