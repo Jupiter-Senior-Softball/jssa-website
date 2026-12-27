@@ -4,16 +4,16 @@
    OPENING_DAY_ENDS in app.py). Preview with ?opening=on or ?opening=off. #}
 <section class="od" aria-label="Opening Day, Winter 2027">
   <style>
-    .od{position:relative;overflow:hidden;color:#fff;text-align:center;padding:30px 20px 38px;
+    .od{position:relative;overflow:hidden;color:#fff;text-align:center;padding:20px 20px 26px;
       background:radial-gradient(circle at 15% 0,#35508f 0,#16233f 55%,#0b1326 100%)}
     .od-varsity{font-family:'Sablon Up','Archivo',sans-serif;font-weight:400;text-transform:uppercase;line-height:1}
-    .od-title{display:flex;align-items:center;justify-content:center;gap:24px}
-    .od-title img{width:clamp(34px,6vw,70px);height:auto}
-    .od .od-title h2{margin:0;color:#fff;font-size:clamp(2.1rem,5.6vw,4.25rem)}
+    .od-title{display:flex;align-items:center;justify-content:center;gap:18px}
+    .od-title img{width:clamp(30px,4.2vw,48px);height:auto}
+    .od .od-title h2{margin:0;color:#fff;font-size:clamp(1.9rem,4.6vw,3.5rem)}
     .od-title h2 span{display:inline-block;margin:0 .2em}
-    .od .od-when{font-weight:700;font-size:clamp(1.1rem,2.2vw,1.5rem);color:#cdd9f5;margin:12px 0 22px}
-    .od-row{display:flex;gap:34px;max-width:1140px;margin:0 auto;align-items:center}
-    .od-photos{position:relative;flex:none;width:440px;aspect-ratio:7/5;overflow:hidden;background:#05080f;
+    .od .od-when{font-weight:700;font-size:clamp(1.05rem,1.8vw,1.2rem);color:#cdd9f5;margin:6px 0 14px}
+    .od-row{display:flex;gap:28px;max-width:1000px;margin:0 auto;align-items:center}
+    .od-photos{position:relative;flex:none;width:380px;aspect-ratio:7/5;overflow:hidden;background:#05080f;
       border:6px solid #fff;border-radius:12px;box-shadow:0 14px 34px #0009;transform:rotate(-2deg)}
     .od-slide{position:absolute;inset:0;opacity:0;transition:opacity 1s}
     .od-slide.on{opacity:1}
@@ -23,14 +23,14 @@
        so nobody on either end is cut off. */
     .od-white .od-back{filter:blur(14px) brightness(.55);transform:scale(1.15)}
     .od-white .od-full{object-fit:contain}
-    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:26px}
-    .od-board{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-    .od-tile{background:#05080f;border:3px solid #56688f;border-radius:14px;padding:26px 0 18px}
-    .od-num{font-size:clamp(2.6rem,8vw,6.5rem);color:#ffd23f;text-shadow:0 0 20px #ffb40088}
-    .od-lab{font-size:1.1rem;font-weight:800;letter-spacing:.12em;margin-top:8px}
-    .od-play{font-size:clamp(2.75rem,6vw,4.75rem)}
+    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+    .od-board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .od-tile{background:#05080f;border:3px solid #56688f;border-radius:12px;padding:15px 0 11px}
+    .od-num{font-size:clamp(2.4rem,6vw,4.6rem);color:#ffd23f;text-shadow:0 0 20px #ffb40088}
+    .od-lab{font-size:.95rem;font-weight:800;letter-spacing:.1em;margin-top:4px}
+    .od-play{font-size:clamp(2rem,4.6vw,3.4rem)}
     .od-btn{display:block;background:#d8262b;color:#fff;border:3px solid #fff;border-radius:14px;
-      padding:20px;font-family:var(--display);font-weight:800;font-size:clamp(1.35rem,2.4vw,1.75rem)}
+      padding:13px 16px;font-family:var(--display);font-weight:800;font-size:clamp(1.2rem,2vw,1.4rem)}
     .od-btn:hover{background:#b81d22}
     .od-fly{position:absolute;left:-160px;top:45%;width:130px;pointer-events:none;z-index:5;
       animation:od-x 2.8s linear .6s forwards}
@@ -40,7 +40,7 @@
     @keyframes od-spin{to{rotate:360deg}}
     @media(max-width:860px){
       .od-row{flex-direction:column;align-items:stretch}
-      .od-photos{order:2;width:auto;margin:8px 4px 0}
+      .od-photos{order:2;width:100%;max-width:290px;align-self:center;margin:4px 4px 0}
       .od-board{gap:6px}
       .od-lab{font-size:.82rem;letter-spacing:.04em}
     }
