@@ -1,0 +1,87 @@
+<!-- ============ OPENING DAY, WINTER 2027 ============ -->
+{# A short-run feature that stands in for the three league buttons. It takes
+   itself down at midnight at the start of Tuesday, January 5, 2027 (see
+   OPENING_DAY_ENDS in app.py). Preview with ?opening=on or ?opening=off. #}
+<section class="od" aria-label="Opening Day, Winter 2027">
+  <style>
+    .od{position:relative;overflow:hidden;color:#fff;text-align:center;padding:30px 20px 38px;
+      background:radial-gradient(circle at 15% 0,#35508f 0,#16233f 55%,#0b1326 100%)}
+    .od-varsity{font-family:'Sablon Up','Archivo',sans-serif;font-weight:400;text-transform:uppercase;line-height:1}
+    .od-title{display:flex;align-items:center;justify-content:center;gap:24px}
+    .od-title img{width:clamp(34px,6vw,70px);height:auto}
+    .od .od-title h2{margin:0;color:#fff;font-size:clamp(2.1rem,5.6vw,4.25rem)}
+    .od-title h2 span{display:inline-block;margin:0 .2em}
+    .od .od-when{font-weight:700;font-size:clamp(1.1rem,2.2vw,1.5rem);color:#cdd9f5;margin:12px 0 22px}
+    .od-row{display:flex;gap:34px;max-width:1140px;margin:0 auto;align-items:center}
+    .od-photos{width:376px;flex:none}
+    .od-photos img{display:block;width:338px;aspect-ratio:1000/463;object-fit:cover;background:#fff;
+      border:6px solid #fff;border-radius:8px;box-shadow:0 12px 28px #0009}
+    .od-photos .od-red{object-position:50% 35%;transform:rotate(-6deg)}
+    .od-photos .od-white{transform:rotate(5deg);margin:-8px 0 0 38px}
+    .od-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:26px}
+    .od-board{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+    .od-tile{background:#05080f;border:3px solid #56688f;border-radius:14px;padding:26px 0 18px}
+    .od-num{font-size:clamp(2.6rem,8vw,6.5rem);color:#ffd23f;text-shadow:0 0 20px #ffb40088}
+    .od-lab{font-size:1.1rem;font-weight:800;letter-spacing:.12em;margin-top:8px}
+    .od-play{font-size:clamp(2.75rem,6vw,4.75rem)}
+    .od-btn{display:block;background:#d8262b;color:#fff;border:3px solid #fff;border-radius:14px;
+      padding:20px;font-family:var(--display);font-weight:800;font-size:clamp(1.35rem,2.4vw,1.75rem)}
+    .od-btn:hover{background:#b81d22}
+    .od-fly{position:absolute;left:-160px;top:45%;width:130px;pointer-events:none;z-index:5;
+      animation:od-x 2.8s linear .6s forwards}
+    .od-fly img{width:100%;animation:od-y 2.8s .6s forwards,od-spin .7s linear infinite}
+    @keyframes od-x{to{left:calc(100% + 40px)}}
+    @keyframes od-y{0%{translate:0 120px}50%{translate:0 -260px}100%{translate:0 60px}}
+    @keyframes od-spin{to{rotate:360deg}}
+    @media(max-width:860px){
+      .od-row{flex-direction:column;align-items:stretch}
+      .od-photos{order:2;width:auto;display:flex;justify-content:center;align-items:center;gap:6px;margin-top:8px}
+      .od-photos .od-red,.od-photos .od-white{width:48%;max-width:338px;margin:0;border-width:4px}
+      .od-board{gap:6px}
+      .od-lab{font-size:.82rem;letter-spacing:.04em}
+    }
+    @media(prefers-reduced-motion:reduce){.od-fly{display:none}}
+  </style>
+  <div class="od-fly" aria-hidden="true"><img src="/static/softball-hero.png" alt=""></div>
+  <div class="od-title">
+    <img src="/static/softball-hero.png" alt="">
+    <h2 class="od-varsity"><span>Opening Day</span> <span>Winter 2027</span></h2>
+    <img src="/static/softball-hero.png" alt="">
+  </div>
+  <p class="od-when">Monday, January 4 · First pitch 9:00 AM · Jupiter Community Park</p>
+  <div class="od-row">
+    <div class="od-photos">
+      <img class="od-red" src="/static/fall-2026-red-champions.jpg" alt="Bad Moon Rising, Fall 2026 Red Division champions">
+      <img class="od-white" src="/static/fall-2026-white-champions.jpg" alt="Ben Gay Bombers, Fall 2026 White Division champions">
+    </div>
+    <div class="od-main">
+      <div class="od-board" id="odBoard" data-target="2027-01-04T09:00:00-05:00">
+        <div class="od-tile"><div class="od-num od-varsity" data-u="d">–</div><div class="od-lab">DAYS</div></div>
+        <div class="od-tile"><div class="od-num od-varsity" data-u="h">–</div><div class="od-lab">HOURS</div></div>
+        <div class="od-tile"><div class="od-num od-varsity" data-u="m">–</div><div class="od-lab">MIN</div></div>
+        <div class="od-tile"><div class="od-num od-varsity" data-u="s">–</div><div class="od-lab">SEC</div></div>
+      </div>
+      <div class="od-play od-varsity">Play Ball!</div>
+      <a class="od-btn" href="/league/schedules">See the Opening Day Schedule →</a>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var board = document.getElementById('odBoard');
+    var target = Date.parse(board.getAttribute('data-target'));
+    function two(n){ return (n < 10 ? '0' : '') + n; }
+    function set(u, v){ board.querySelector('[data-u="' + u + '"]').textContent = v; }
+    function tick(){
+      var s = Math.floor((target - Date.now()) / 1000);
+      // Once the first pitch is thrown the clock steps aside; "Play Ball!" stays.
+      if (s <= 0){ board.style.display = 'none'; return; }
+      set('d', Math.floor(s / 86400));
+      set('h', two(Math.floor(s / 3600) % 24));
+      set('m', two(Math.floor(s / 60) % 60));
+      set('s', two(s % 60));
+      setTimeout(tick, 1000);
+    }
+    tick();
+  })();
+  </script>
+</section>

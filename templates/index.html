@@ -472,6 +472,9 @@
 })();
 </script>
 
+{% if opening_day_on and season_mode == 'LEAGUE' %}
+{% include "_opening_day.html" %}
+{% else %}
 <!-- ============ QUICK ACTIONS ============ -->
 <!-- Three big, obvious buttons for the most common visits. Easy to revert:
      delete this whole section (down to its closing </section>) to remove it. -->
@@ -592,6 +595,7 @@
     {% endif %}
   </div>
 </section>
+{% endif %}
 
 
 <!-- ============ QUICK LINKS AND FORMS (now on the dark navy background) ============ -->
