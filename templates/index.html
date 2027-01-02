@@ -254,10 +254,11 @@
   .person .av{flex:0 0 auto;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;color:#fff;background:var(--navy);font-size:.9rem}
   .person .nm{font-family:var(--display);font-weight:700;color:var(--navy);font-size:.98rem;line-height:1.2}
   .person .role{color:var(--muted);font-size:.82rem}
-  .person .nm,.person .role,.person .send{display:block}
-  a.person{text-decoration:none;color:inherit}a.person:hover,a.person:focus-visible{border-color:var(--blue)}
-  .person .send{color:var(--blue);font-weight:600;font-size:.9rem;margin-top:4px;text-decoration:underline}
-  .support-title{font-family:var(--display);color:var(--navy);font-size:1.35rem;margin:28px 0 12px}
+  .person a.nm{display:inline-block;padding:3px 0;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+  .support-box{max-width:660px;margin:28px auto 0;background:#e6ecf7;border:2px solid var(--navy);border-radius:18px;padding:18px}
+  .support-title{font-family:var(--display);color:var(--navy);font-size:1.35rem;text-align:center;margin:0 0 14px}
+  .support-list{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+  .support-list .person{flex:1 1 260px;max-width:300px}
   .person.red .av{background:var(--red)}.person.white .av{background:var(--blue)}.person.blue .av{background:#1f9d57}
 
   /* About + resources */
@@ -682,7 +683,7 @@
 </section>
 
 {% macro person_card(m) -%}
-{% set tag = 'a' if m.user else 'div' %}<{{ tag }} class="person{% if m.division %} {{ m.division }}{% endif %}"{% if m.user %} href="#people" data-u="{{ m.user }}" data-d="{{ m.domain }}"{% endif %}><span class="av">{{ m.initials }}</span><span><span class="nm">{{ m.name }}</span><span class="role">{{ m.role }}</span>{% if m.user %}<span class="send">&#9993; Send email</span>{% endif %}</span></{{ tag }}>
+<div class="person{% if m.division %} {{ m.division }}{% endif %}"><span class="av">{{ m.initials }}</span><div>{% if m.user %}<a class="nm" href="#people" data-u="{{ m.user }}" data-d="{{ m.domain }}" title="Email {{ m.name }}">{{ m.name }}</a>{% else %}<div class="nm">{{ m.name }}</div>{% endif %}<div class="role">{{ m.role }}</div></div></div>
 {%- endmacro %}
 <!-- ============ BOARD ============ -->
 <section class="block" id="people">
@@ -708,11 +709,13 @@
 {% endif %}
     </div>
 {% if support %}
-    <h3 class="support-title">Board support team</h3>
-    <div class="people">
+    <div class="support-box">
+      <h3 class="support-title">Board support team</h3>
+      <div class="support-list">
 {% for m in support %}
-      {{ person_card(m) }}
+        {{ person_card(m) }}
 {% endfor %}
+      </div>
     </div>
 {% endif %}
   </div>
