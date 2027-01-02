@@ -254,6 +254,11 @@
   .person .av{flex:0 0 auto;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;color:#fff;background:var(--navy);font-size:.9rem}
   .person .nm{font-family:var(--display);font-weight:700;color:var(--navy);font-size:.98rem;line-height:1.2}
   .person .role{color:var(--muted);font-size:.82rem}
+  .person a.nm{display:inline-block;padding:3px 0;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+  .support-box{max-width:660px;margin:28px auto 0;background:#e6ecf7;border:2px solid var(--navy);border-radius:18px;padding:18px}
+  .support-title{font-family:var(--display);color:var(--navy);font-size:1.35rem;text-align:center;margin:0 0 14px}
+  .support-list{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+  .support-list .person{flex:1 1 260px;max-width:300px}
   .person.red .av{background:var(--red)}.person.white .av{background:var(--blue)}.person.blue .av{background:#1f9d57}
 
   /* About + resources */
@@ -677,6 +682,9 @@
   </div>
 </section>
 
+{% macro person_card(m) -%}
+<div class="person{% if m.division %} {{ m.division }}{% endif %}"><span class="av">{{ m.initials }}</span><div>{% if m.user %}<a class="nm" href="#people" data-u="{{ m.user }}" data-d="{{ m.domain }}" title="Email {{ m.name }}">{{ m.name }}</a>{% else %}<div class="nm">{{ m.name }}</div>{% endif %}<div class="role">{{ m.role }}</div></div></div>
+{%- endmacro %}
 <!-- ============ BOARD ============ -->
 <section class="block" id="people">
   <div class="wrap">
@@ -684,7 +692,7 @@
     <h2 class="sec-title">Board of directors</h2>
     <div class="people">
 {% if board %}{% for m in board %}
-      <div class="person{% if m.division %} {{ m.division }}{% endif %}"><span class="av">{{ m.initials }}</span><div><div class="nm">{{ m.name }}</div><div class="role">{{ m.role }}</div></div></div>
+      {{ person_card(m) }}
 {% endfor %}{% else %}
       <div class="person"><span class="av">RS</span><div><div class="nm">Richie Sewell</div><div class="role">Commissioner</div></div></div>
       <div class="person"><span class="av">JC</span><div><div class="nm">John Cariero</div><div class="role">Vice Commissioner</div></div></div>
@@ -700,8 +708,24 @@
       <div class="person blue"><span class="av">MR</span><div><div class="nm">Miriam Ruffolo</div><div class="role">Director · Blue</div></div></div>
 {% endif %}
     </div>
+{% if support %}
+    <div class="support-box">
+      <h3 class="support-title">Board support team</h3>
+      <div class="support-list">
+{% for m in support %}
+        {{ person_card(m) }}
+{% endfor %}
+      </div>
+    </div>
+{% endif %}
   </div>
 </section>
+<script>
+  // Put each board email link together in the browser (keeps spam robots out).
+  document.querySelectorAll('#people a[data-u]').forEach(function(a){
+    a.href = 'mailto:' + a.dataset.u + '@' + a.dataset.d;
+  });
+</script>
 
 <!-- ============ ABOUT ============ -->
 <section class="block about" id="about">

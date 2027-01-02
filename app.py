@@ -192,9 +192,9 @@ def home():
     except Exception:
         blackboard = []
     try:
-        board = sheets.board_members()
+        board, support = sheets.homepage_board()
     except Exception:
-        board = []
+        board, support = [], []
     try:
         sponsor_list = sheets.sponsors()
     except Exception:
@@ -222,7 +222,8 @@ def home():
     return render_template("index.html", notices=notices,
                            opening_day_teams=opening_day_teams,
                            teams_posted=teams_posted, blackboard=blackboard,
-                           board=board, sponsors=sponsor_list,
+                           board=board,
+                           support=support, sponsors=sponsor_list,
                            views=views,
                            next_season=next_season)
 
