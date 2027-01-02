@@ -1,0 +1,69 @@
+{% extends "page_base.html" %}
+{% block eyebrow %}Admin{% endblock %}
+{% block sub %}<p class="sub">Add or remove the umpires for each division. The names here are the ones you can pick on the Edit Schedule page.</p>{% endblock %}
+{% block body %}
+<style>
+  html{font-size:112.5%}
+  .adminbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+  .adminbar a{font-weight:600}
+  .good{background:#e8f6ee;border:1px solid #bfe3cd;color:#1a7f4b;border-radius:12px;padding:14px 18px;margin-bottom:18px;font-weight:600}
+  .bad{background:var(--red-tint);border:1px solid #f0c9cb;color:#b3151b;border-radius:12px;padding:14px 18px;margin-bottom:18px;font-weight:600}
+  .divtabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+  .divtabs a{font-family:var(--display);font-weight:800;font-size:1.15rem;text-decoration:none;padding:12px 26px;
+    border-radius:12px;border:2px solid var(--navy);color:var(--navy);background:#fff;min-height:48px}
+  .divtabs a.on{color:#fff;background:var(--navy)}
+  .divtabs a.on.RED{background:var(--red);border-color:var(--red)} .divtabs a.on.BLUE{background:var(--blue);border-color:var(--blue)}
+  .addump{background:#fff;border:2px solid var(--line);border-radius:12px;padding:16px;margin-bottom:24px;display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+  .addump div{flex:1;min-width:200px}
+  .addump label{display:block;font-family:var(--display);font-weight:700;color:var(--navy);margin-bottom:6px}
+  .addump input[type=text]{width:100%;font-size:1.15rem;padding:12px;border:1px solid var(--line);border-radius:10px}
+  .addump button{min-height:52px;padding:0 26px}
+  ul.umps{list-style:none;margin:0;padding:0}
+  ul.umps li{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 18px;margin-bottom:10px}
+  ul.umps .n{font-size:1.15rem;font-weight:600;color:var(--navy)}
+  ul.umps button{font:inherit;font-weight:700;min-height:48px;padding:0 22px;border-radius:10px;border:2px solid #b3151b;color:#b3151b;background:#fff;cursor:pointer}
+  .hint{color:var(--muted)}
+</style>
+
+<div class="adminbar">
+  <a href="{{ url_for('admin_dashboard') }}">← Back to dashboard</a>
+  <a href="{{ url_for('admin_logout') }}">Sign out</a>
+</div>
+
+{% if saved %}<div class="good">✓ {{ saved }}</div>{% endif %}
+{% if problem %}<div class="bad">{{ problem }}</div>{% endif %}
+
+<div class="divtabs">
+  {% for d in ['RED','WHITE','BLUE'] %}
+  <a href="{{ url_for('admin_umpires', division=d) }}" class="{{ 'on ' ~ d if d == division else '' }}">{{ d }} ({{ lists[d]|length }})</a>
+  {% endfor %}
+</div>
+
+<form class="addump" method="post" action="{{ url_for('admin_umpires_change', action='add') }}">
+  <input type="hidden" name="division" value="{{ division }}">
+  <div><label for="ump-name">Add a {{ division }} umpire (first and last name)</label>
+    <input type="text" id="ump-name" name="name" maxlength="60" autocomplete="off" required></div>
+  <button class="btn btn-navy" type="submit">Add umpire</button>
+</form>
+
+<h2>{{ division }} umpires</h2>
+{% if lists[division] %}
+<ul class="umps">
+  {% for u in lists[division] %}
+  <li><span class="n">{{ u }}</span>
+    <form method="post" action="{{ url_for('admin_umpires_change', action='remove') }}"
+          onsubmit="return confirm({{ ('Remove ' ~ u ~ ' from the ' ~ division ~ ' umpire list?')|tojson|forceescape }})">
+      <input type="hidden" name="division" value="{{ division }}">
+      <input type="hidden" name="name" value="{{ u }}">
+      <button type="submit" aria-label="Remove {{ u }}">Remove</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+<p class="hint">Removing a name here doesn't change games already assigned to that person. To fix a misspelled name, remove it and add it again.</p>
+{% else %}
+<p class="hint">No {{ division }} umpires are listed yet.</p>
+{% endif %}
+{% endblock %}
+{% block footer_btns %}<a class="btn btn-navy" href="{{ url_for('admin_dashboard') }}">← Back to dashboard</a>{% endblock %}
+{% block extra_btns %}{% endblock %}

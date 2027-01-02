@@ -6521,6 +6521,74 @@ def umpire_options():
     return out
 
 
+def _umpire_sheet():
+    """(worksheet, rows, {column name: index}) for the Umpires tab, for writing."""
+    if not (CONTROL_SHEET_ID and _SA_JSON):
+        raise RuntimeError("the Google Sheet isn't connected")
+    _control_tab_rows(UMPIRES_TAB, UMPIRES_HEADERS, [])  # creates it if missing
+    ws = _control_sheet(readonly=False).worksheet(UMPIRES_TAB)
+    rows = ws.get_all_values()
+    head = [_clean(c).lower() for c in rows[0]] if rows else []
+    cols = {h.lower(): head.index(h.lower()) for h in UMPIRES_HEADERS[1:]
+            if h.lower() in head}
+    if len(cols) != 3:
+        raise RuntimeError("the Umpires tab needs Red, White and Blue column headings")
+    return ws, rows, cols
+
+
+def _umpire_rows(rows, name):
+    """Sheet row numbers (1 = headings) holding this name, ignoring capitals."""
+    return [i + 1 for i, r in enumerate(rows)
+            if i and r and _clean(r[0]).lower() == name.lower()]
+
+
+def add_umpire(name, division):
+    """Put a name on one division's list. Returns (ok, plain-English message)."""
+    name = " ".join(_clean(name).split())
+    col = _clean(division).lower()
+    if col not in ("red", "white", "blue"):
+        return False, "Please choose a division."
+    if not name:
+        return False, "Please type the umpire's name."
+    if len(name) > 60:
+        return False, "That name is too long. Please type just the umpire's name."
+    label = col.upper()
+    try:
+        if name.lower() in {u.lower() for u in umpire_options()[label]}:
+            return True, "%s is already on the %s list." % (name, label)
+        ws, rows, cols = _umpire_sheet()
+        found = _umpire_rows(rows, name)
+        if found:  # already umpires another division: just mark this one too
+            ws.update_cell(found[0], cols[col] + 1, "X")
+        else:
+            row = [""] * (max(cols.values()) + 1)
+            row[0], row[cols[col]] = name, "X"
+            # RAW so a name starting with = or + is never run as a formula.
+            ws.append_row(row, value_input_option="RAW")
+    except Exception as e:
+        return False, "Couldn't save: %s" % e
+    return True, "%s was added to the %s list." % (name, label)
+
+
+def remove_umpire(name, division):
+    """Take a name off one division's list. Only that division's X is cleared,
+    so the name stays on the tab and on any other division's list."""
+    name = _clean(name)
+    col = _clean(division).lower()
+    if col not in ("red", "white", "blue") or not name:
+        return False, "Please choose an umpire to remove."
+    try:
+        ws, rows, cols = _umpire_sheet()
+        found = _umpire_rows(rows, name)
+        if not found:
+            return False, "%s isn't on the list any more." % name
+        for row in found:
+            ws.update_cell(row, cols[col] + 1, "")
+    except Exception as e:
+        return False, "Couldn't save: %s" % e
+    return True, "%s was removed from the %s list." % (name, col.upper())
+
+
 # Volunteer-umpire sign-ups from the public form. Kept on their OWN tab so a
 # sign-up can never change who the schedule editor offers: the commissioner
 # reads this tab, then adds the people he approves to the Umpires tab above.
@@ -6685,8 +6753,8 @@ def notify_umpire_signup(f):
                  "Code of Conduct:   accepted on this form",
                  "On the registered-members list: " +
                  ("yes" if is_registered_member(f["name"]) else "not found - please check"),
-                 "", "To approve them, add their name to the Umpires tab. "
-                     "Every sign-up is also on the Umpire Sign-Ups tab.", "",
+                 "", "To approve them, sign in to the admin page and add their name "
+                     "under Umpire List. Every sign-up is also on the Umpire Sign-Ups tab.", "",
                  "Sent to: " + ", ".join("%s (%s)" % (p["name"], p["why"])
                                          for p in people)]
         if problems:
@@ -6869,7 +6937,7 @@ def _validated_game(form, existing=None):
         name = v[key]
         if name and name.lower() not in approved and name != existing.get(key, ""):
             return v, ("%s isn't on the %s Division umpire list. Please pick from "
-                       "the list, or add them to the Umpires tab." % (name, v["division"].title()))
+                       "the list, or add them on the Umpire List page." % (name, v["division"].title()))
     return v, ""
 
 
