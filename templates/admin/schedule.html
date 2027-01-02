@@ -37,7 +37,7 @@
   <a href="{{ url_for('admin_logout') }}">Sign out</a>
 </div>
 
-{% if not umpires %}<div class="bad">No umpires are on the {{ division }} Division list yet. In the Google Sheet, open the <strong>Umpires</strong> tab, add each umpire's name, and put an X under {{ division.title() }}. Then reload this page.</div>{% endif %}
+{% if not umpires %}<div class="bad">No umpires are on the {{ division }} Division list yet. <a href="{{ url_for('admin_umpires', division=division) }}">Add umpires here</a>.</div>{% endif %}
 {% if saved %}<div class="good">✓ {{ saved }}</div>{% endif %}
 {% if problem %}<div class="bad">{{ problem }}</div>{% endif %}
 
@@ -96,6 +96,8 @@
     {% endfor %}
   </div>
 {% endmacro %}
+
+<p style="margin:0 0 18px"><a href="{{ url_for('admin_umpires', division=division) }}" style="font-weight:700">Add or remove {{ division }} umpires →</a></p>
 
 <details class="addbox">
   <summary>+ Add a game to the {{ division }} schedule</summary>

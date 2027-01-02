@@ -149,6 +149,7 @@
      just these buttons so they never disappear. #}
   {% macro season_tiles() %}
     <a class="mtile" href="{{ url_for('admin_schedule') }}"><span class="ic">&#128197;</span> Edit Schedule &amp; Umpires</a>
+    <a class="mtile" href="{{ url_for('admin_umpires') }}"><span class="ic">&#129506;</span> Umpire List (Add or Remove)</a>
     <a class="mtile" href="{{ url_for('admin_archive') }}"><span class="ic">&#128451;&#65039;</span> Save / Manage Past Seasons</a>
     <a class="mtile" href="{{ url_for('admin_rules') }}"><span class="ic">&#128220;</span> Division Playing Rules</a>
     <a class="mtile" href="{{ url_for('admin_manager_links') }}"><span class="ic">&#128279;</span> Manager Private Links</a>

@@ -2411,6 +2411,31 @@ def admin_schedule_add():
 
 
 # ----------------------------------------------------------------------------
+# Umpire list (admin) — who the schedule editor offers for each division
+# ----------------------------------------------------------------------------
+@app.route("/admin/umpires")
+@login_required
+def admin_umpires():
+    division = (request.args.get("division") or "RED").strip().upper()
+    if division not in ("RED", "WHITE", "BLUE"):
+        division = "RED"
+    return render_template(
+        "admin/umpires.html", page_title="Umpire List", division=division,
+        lists=sheets.umpire_options(), saved=request.args.get("saved"),
+        problem=request.args.get("problem"))
+
+
+@app.route("/admin/umpires/<any(add, remove):action>", methods=["POST"])
+@login_required
+def admin_umpires_change(action):
+    division = (request.form.get("division") or "").strip().upper()
+    change = sheets.add_umpire if action == "add" else sheets.remove_umpire
+    ok, message = change(request.form.get("name", ""), division)
+    return redirect(url_for("admin_umpires", division=division,
+                            **({"saved": message} if ok else {"problem": message})))
+
+
+# ----------------------------------------------------------------------------
 # Past Seasons archive (admin) — save a finished season for good
 # ----------------------------------------------------------------------------
 @app.route("/admin/archive")
