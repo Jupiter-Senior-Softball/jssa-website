@@ -2180,7 +2180,11 @@ def delete_champion_entry(entry_id):
 # homepage falls back to its built-in list. Editing/deleting here updates the site.
 
 BOARD_TAB = "BoardMembers"
-BOARD_HEADERS = ["id", "name", "role", "division", "order", "active"]
+BOARD_HEADERS = ["id", "name", "role", "division", "order", "active", "email", "team"]
+# 'team' is blank for the Board of Directors, or "support" for the Board Support
+# Team. 'email' is optional: blank means "use the member directory's address".
+_SUPPORT_SEED = [("Dave Nero", "Treasurer"), ("Tom Cosentino", "Website Administrator")]
+_board_upgrade_lock = threading.Lock()
 _board_cache = {"data": None, "ts": 0.0}
 
 _BOARD_SEED = [
@@ -2212,11 +2216,38 @@ def _board_worksheet():
     except gspread.WorksheetNotFound:
         ws = sh.add_worksheet(title=BOARD_TAB, rows=200, cols=len(BOARD_HEADERS))
         ws.update([BOARD_HEADERS], "A1")
-        seed = [[uuid.uuid4().hex[:8], name, role, div, i, "TRUE"]
+        seed = [[uuid.uuid4().hex[:8], name, role, div, i, "TRUE", "", ""]
                 for i, (name, role, div) in enumerate(_BOARD_SEED, start=1)]
         if seed:
             ws.append_rows(seed, value_input_option="USER_ENTERED")
+    _add_support_team(ws)
     return ws
+
+
+def _add_support_team(ws):
+    """One time only: add the 'email' and 'team' columns and the first two
+    support team members. The new headings are written LAST, so if anything
+    fails part way the next visit simply tries again."""
+    with _board_upgrade_lock:
+        if "team" in ws.row_values(1):
+            return
+        if ws.col_count < len(BOARD_HEADERS):
+            ws.resize(cols=len(BOARD_HEADERS))
+        values = ws.get_all_values()[1:]
+        have = {r[1].strip().lower() for r in values if len(r) > 1}
+        order = max([_to_int(r[4]) for r in values if len(r) > 4] or [0])
+        rows = []
+        for name, role in _SUPPORT_SEED:
+            if name.lower() not in have:
+                order += 1
+                rows.append([uuid.uuid4().hex[:8], name, role, "", order, "TRUE", "", "support"])
+        if rows:
+            ws.append_rows(rows, value_input_option="USER_ENTERED")
+        ws.update([BOARD_HEADERS], "A1")
+
+
+def _board_team(v):
+    return "support" if str(v or "").strip().lower() == "support" else ""
 
 
 def _initials(name):
@@ -2237,7 +2268,33 @@ def _board_invalidate():
 
 
 def board_members():
-    """Active board members, ordered. [] if not set up -> homepage falls back."""
+    """Active Board of Directors, ordered. [] if not set up -> homepage falls back."""
+    return [m for m in _board_people() if m["team"] != "support"]
+
+
+def support_members():
+    """Active Board Support Team, ordered."""
+    return [m for m in _board_people() if m["team"] == "support"]
+
+
+def homepage_board():
+    """(board, support) for the homepage, each person with an 'email' that is
+    split in two ('user', 'domain') so address-harvesting robots don't find it.
+    The address typed on the admin page wins; otherwise the member directory's."""
+    people = [dict(m) for m in _board_people()]
+    try:
+        found = [c["email"] for c in board_contacts(board=people)]
+    except Exception:
+        found = [""] * len(people)
+    for m, email in zip(people, found):
+        user, at, domain = (m.get("email") or email).strip().partition("@")
+        m["user"], m["domain"] = (user, domain) if user and at and domain else ("", "")
+    return ([m for m in people if m["team"] != "support"],
+            [m for m in people if m["team"] == "support"])
+
+
+def _board_people():
+    """Everyone active on the BoardMembers tab, both teams."""
     now = time.time()
     with _lock:
         if _board_cache["data"] is not None and now - _board_cache["ts"] < _CACHE_TTL:
@@ -2261,6 +2318,8 @@ def board_members():
                     "division": div,
                     "initials": _initials(name),
                     "order": _to_int(r.get("order")),
+                    "email": str(r.get("email") or "").strip(),
+                    "team": _board_team(r.get("team")),
                 })
             out.sort(key=lambda m: m["order"])
         with _lock:
@@ -2292,6 +2351,8 @@ def add_board_member(fields):
         (fields.get("role") or "").strip(),
         _board_div(fields.get("division")),
         order, "TRUE",
+        (fields.get("email") or "").strip(),
+        _board_team(fields.get("team")),
     ], value_input_option="USER_ENTERED")
     _board_invalidate()
 
@@ -2305,6 +2366,10 @@ def update_board_member(member_id, fields):
                 "role": (fields.get("role") or "").strip(),
                 "division": _board_div(fields.get("division")),
             }
+            if "email" in fields:
+                vals["email"] = (fields.get("email") or "").strip()
+            if "team" in fields:
+                vals["team"] = _board_team(fields.get("team"))
             if str(fields.get("order") or "").strip():
                 vals["order"] = _to_int(fields.get("order"))
             for k, v in vals.items():

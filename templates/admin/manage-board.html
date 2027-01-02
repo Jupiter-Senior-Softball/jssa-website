@@ -72,6 +72,21 @@
           <option value="blue" {{ 'selected' if d == 'blue' else '' }}>Blue</option>
         </select>
       </div>
+      <div class="row two">
+        <div>
+          <label for="email">Email <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+          <input type="text" id="email" name="email" inputmode="email"
+                 value="{{ editing.email if editing else '' }}">
+          <div class="hint">Leave blank to use the member directory's address. It becomes a "Send email" link on the homepage.</div>
+        </div>
+        <div>
+          <label for="team">List under</label>
+          <select id="team" name="team">
+            <option value="">Board of Directors</option>
+            <option value="support" {{ 'selected' if editing and editing.team|string|lower == 'support' else '' }}>Board Support Team</option>
+          </select>
+        </div>
+      </div>
       {% if editing %}<input type="hidden" name="order" value="{{ editing.order }}">{% endif %}
       <button class="btn btn-navy" type="submit">{% if editing %}Save changes{% else %}Add member{% endif %}</button>
       {% if editing %}<a class="mini" style="margin-left:10px" href="{{ url_for('admin_board') }}">Cancel</a>{% endif %}
@@ -91,6 +106,7 @@
           <td>{{ p.order }}</td>
           <td>
             <div class="post-title">{{ p.name }}</div>
+            {% if p.team|string|lower == 'support' %}<div class="post-when">Board Support Team</div>{% endif %}
             {% if p.role %}<div class="post-when">{{ p.role }}{{ ' · ' ~ d|capitalize if d in ['red','white','blue'] else '' }}</div>{% endif %}
           </td>
           <td><span class="dot {{ d if d in ['red','white','blue'] else 'none' }}"></span>{{ d|capitalize if d in ['red','white','blue'] else '—' }}</td>
